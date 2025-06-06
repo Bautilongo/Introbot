@@ -6,12 +6,14 @@ Este bot está pensado para servidores educativos o de rol, y permite registrar 
 
 ## 📂 Estructura del proyecto
 
+```
 bot/
 ├── commands/ # Comandos slash modularizados (intro, steam, orales, etc.)
 ├── db.py # Acceso a base de datos MySQL
 ├── counts.py # Listener para contar orales automáticamente
 config.py # TOKEN de Discord (sensible, usar .env recomendado)
 main.py # Punto de entrada principal del bot
+```
 
 
 ---
