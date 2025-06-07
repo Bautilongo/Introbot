@@ -58,4 +58,4 @@ def get_util_commands(client: discord.Client):
         await message.edit(content=None, embed=embed)
 
     # Devuelvo todos los comandos de este módulo
-    return [edit, send, clear, ping]
+    return [clear, ping]

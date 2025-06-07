@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Inicio{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-bold mb-4">Panel de Control de Usuarios (PCU)</h1>
+<ul class="list-disc ml-6 text-gray-700">
+    <li>Total orales hoy: {{ orales_hoy }}</li>
+    <li>Intros activas: {{ intros_activas }}</li>
+    <li>Estado del bot: {{ estado_bot }}</li>
+</ul>
+{% endblock %}

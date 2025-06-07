@@ -1,0 +1,28 @@
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Panel de Control{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="bg-gray-100 text-gray-900 font-sans">
+    <!-- Navbar -->
+    <nav class="bg-white shadow px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center gap-4">
+            <div class="rounded-full w-6 h-6 bg-black"></div>
+            <a href="/" class="font-semibold">Mi usuario</a>
+            <a href="/ayuda" class="text-gray-600 hover:text-black">Ayuda</a>
+        </div>
+        <div class="flex items-center gap-2">
+            <img src="{{ url_for('static', filename='img/avatar.png') }}" alt="Avatar" class="rounded-full w-8 h-8">
+            <span class="text-sm text-gray-600">blank.</span>
+        </div>
+    </nav>
+
+    <!-- Contenido de cada página -->
+    <main class="p-6">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

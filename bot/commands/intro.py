@@ -24,7 +24,7 @@ def get_intro_commands(client: discord.Client):
     @app_commands.command(name="intro_start", description="Inicia una nueva introducción")
     @app_commands.checks.has_permissions(kick_members=True)
     async def intro_start(interaction: Interaction):
-        nonlocal current_intro
+        global current_intro
         await interaction.response.defer(ephemeral=True)
 
         # Obtengo canales y rol necesarios
@@ -95,7 +95,7 @@ def get_intro_commands(client: discord.Client):
     @app_commands.command(name="intro_finish", description="Finaliza la introducción")
     @app_commands.checks.has_permissions(kick_members=True)
     async def intro_finish(interaction: Interaction):
-        nonlocal current_intro
+        global current_intro
         await interaction.response.defer(ephemeral=True)
 
         # Si no hay introducción activa

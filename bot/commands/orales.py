@@ -141,3 +141,64 @@ def get_orales_command() -> app_commands.Command:
 
     # Devuelvo el comando listo para registrarlo
     return orales
+
+
+# ================================
+# Slash command: /sync
+# Permite sincronizar orales corregidos hoy en caso de que el bot no estuviera en línea al momento del evento a escuchar en counts.py
+# ================================
+
+def get_sync_command() -> app_commands.Command:
+    @app_commands.command(name="sync", description="Sincroniza los orales corregidos hoy desde los canales de texto")
+    @app_commands.checks.has_permissions(kick_members=True)
+    async def sync_orales(interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+
+        if interaction.user.id != 837880916105232495:
+            await interaction.followup.send("❌ No tienes permiso para usar este comando.", ephemeral=True)
+            return
+
+        canales_orales = [1066538858533105684, 1066538879294914560]
+        canal_log = discord.utils.get(interaction.guild.text_channels, id=1277766059788603432)
+
+        if not canal_log:
+            await interaction.followup.send("❌ No se encontró el canal de log.", ephemeral=True)
+            return
+
+        hoy = str(datetime.now(argentina_tz).date())
+        nuevos_contadores = {}
+
+        for canal_id in canales_orales:
+            canal = discord.utils.get(interaction.guild.text_channels, id=canal_id)
+            if not canal:
+                continue
+
+            mensajes = [m async for m in canal.history(after=datetime.now(argentina_tz).replace(hour=0, minute=0, second=0, microsecond=0), limit=1000)]
+
+            for msg in mensajes:
+                if msg.author.bot:
+                    continue
+                uid = msg.author.id
+                nuevos_contadores.setdefault(uid, 0)
+                nuevos_contadores[uid] += 1
+
+        for uid, count in nuevos_contadores.items():
+            set_orales(uid, count, hoy)
+
+        for uid, count in nuevos_contadores.items():
+            actualizado = False
+            async for msg in canal_log.history(limit=100):
+                if (
+                    msg.author == interaction.client.user and
+                    f"Orales corregidos de <@{uid}>" in msg.content and
+                    msg.created_at.astimezone(argentina_tz).date() == datetime.now(argentina_tz).date()
+                ):
+                    await msg.edit(content=f"Orales corregidos de <@{uid}>: {count}")
+                    actualizado = True
+                    break
+            if not actualizado:
+                await canal_log.send(f"Orales corregidos de <@{uid}>: {count}")
+
+        await interaction.followup.send(f"✅ Orales sincronizados correctamente para hoy ({hoy}).", ephemeral=True)
+
+    return sync_orales

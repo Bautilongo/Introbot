@@ -12,7 +12,7 @@ from discord.ext import tasks
 from config import TOKEN  # token del bot guardado como string en una variable llamada TOKEN (mejor manejarlo con .env)
 from bot.db import get_orales, set_orales  # funciones para manejar la base de datos MySQL
 from bot.commands.counts import setup_listeners  # listener para contar orales automáticamente
-from bot.commands.orales import get_orales_command  # comando /orales
+from bot.commands.orales import get_orales_command, get_sync_command  # incluye el /orales y /sync
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
