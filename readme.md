@@ -33,7 +33,7 @@ mysql-connector-python
 
 
 ### Instalar todo:
-```bash
+```cmd
 pip install -r requirements.txt
 ```
 
@@ -58,4 +58,11 @@ CREATE TABLE oral_submissions (
     count INT NOT NULL,
     UNIQUE KEY unique_user_date (user_id, date)
 );
+```
+
+
+```python
+
+asd = 123
+print(asd)
 ```
