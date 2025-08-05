@@ -59,10 +59,3 @@ CREATE TABLE oral_submissions (
     UNIQUE KEY unique_user_date (user_id, date)
 );
 ```
-
-
-```python
-
-asd = 123
-print(asd)
-```
