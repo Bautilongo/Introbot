@@ -58,4 +58,10 @@ CREATE TABLE oral_submissions (
     count INT NOT NULL,
     UNIQUE KEY unique_user_date (user_id, date)
 );
+CREATE TABLE failed (
+    user_id BIGINT PRIMARY KEY,
+    instructor_id BIGINT NOT NULL,
+    date DATE NOT NULL,
+    note TEXT
+);
 ```
