@@ -28,9 +28,9 @@ def get_intro_commands(client: discord.Client):
         await interaction.response.defer(ephemeral=True)
 
         # Obtengo canales y rol necesarios
-        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1194118121720660038)
-        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1066538430147870841)
-        role = discord.utils.get(interaction.guild.roles, id=1066896337741820015)
+        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1329161748170674210)
+        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1329623820792889427)
+        role = discord.utils.get(interaction.guild.roles, id=1329164463504625684)
 
         # Verifico que todo esté configurado
         if not voice_channel or not steam_channel or not role:
@@ -63,7 +63,7 @@ def get_intro_commands(client: discord.Client):
             try:
                 await m.send(f"No enviaste tu Steam Hex en <#{steam_channel.id}>.")
             except discord.Forbidden:
-                general = discord.utils.get(interaction.guild.text_channels, id=1295855970983088160)
+                general = discord.utils.get(interaction.guild.text_channels, id=1329161748170674209)
                 await general.send(f"{m.mention}, no enviaste tu Steam Hex en <#{steam_channel.id}>.")
 
         # Envío embed informando que la introducción comenzó
@@ -104,8 +104,8 @@ def get_intro_commands(client: discord.Client):
             return
 
         # Reabro el canal de voz
-        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1194118121720660038)
-        role = discord.utils.get(interaction.guild.roles, id=1066896337741820015)
+        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1329161748170674210)
+        role = discord.utils.get(interaction.guild.roles, id=1329164463504625684)
 
         overwrite = voice_channel.overwrites_for(role)
         overwrite.connect = True

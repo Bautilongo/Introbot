@@ -19,10 +19,10 @@ def setup_listeners(client: discord.Client):
             return
 
         # Canales donde se registran orales automáticamente
-        canales_orales = [1066538858533105684, 1066538879294914560]
+        canales_orales = [1329681531626852364, 1329681543156994130]
 
         # Canal donde se loguea la cantidad corregida por día
-        canal_log = discord.utils.get(message.guild.text_channels, id=1277766059788603432)
+        canal_log = discord.utils.get(message.guild.text_channels, id=1329681518792278037)
 
         # Si no es un canal de orales o no existe canal de log, salgo
         if message.channel.id not in canales_orales or not canal_log:

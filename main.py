@@ -11,8 +11,7 @@ from discord.ext import tasks
 # === Módulos del proyecto ===
 from config import TOKEN  # token del bot guardado como string en una variable llamada TOKEN (mejor manejarlo con .env)
 from bot.db import get_orales, set_orales  # funciones para manejar la base de datos MySQL
-from bot.commands.counts import setup_listeners  # listener para contar orales automáticamente
-from bot.commands.orales import get_orales_command, get_sync_command  # incluye el /orales y /sync
+from bot.commands.orales import get_orales_command, get_sync_command, get_aprobar_oral_command  # incluye el /orales, /sync y /aprobar_oral
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
@@ -23,7 +22,7 @@ argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
 
 # === ID de mi servidor de Discord ===
 # Lo uso para registrar comandos solo en mi servidor (más rápido para testear)
-MY_GUILD = discord.Object(id=1066530216660439121)
+MY_GUILD = discord.Object(id=1329161747692781659)
 
 # === Configuración de INTENTS ===
 # Activo todo lo que necesito (mensajes, miembros, voz, etc.)
@@ -47,9 +46,6 @@ class MyClient(discord.Client):
         # Comando de orales (individual)
         self.tree.add_command(get_orales_command(), guild=MY_GUILD)
 
-        # Listener que cuenta orales automáticamente si se mandan mensajes en los canales correctos
-        setup_listeners(self)
-
         # Modularizados: intro, steam, util
         for cmd in get_intro_commands(self):
             self.tree.add_command(cmd, guild=MY_GUILD)
@@ -59,6 +55,9 @@ class MyClient(discord.Client):
 
         for cmd in get_util_commands(self):
             self.tree.add_command(cmd, guild=MY_GUILD)
+
+        # Comando para aprobar oral
+        self.tree.add_command(get_aprobar_oral_command(), guild=MY_GUILD)
 
         # Sincronizo comandos con Discord
         await self.tree.sync(guild=MY_GUILD)

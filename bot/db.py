@@ -31,3 +31,19 @@ def set_orales(user_id: int, count: int, fecha: str = None):
     conn.commit()
     cursor.close()
     conn.close()
+
+def aprobar_oral(user_id: int, instructor_id: int, fecha):
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO passed (user_id, instructor_id, date) VALUES (%s, %s, %s)",
+            (user_id, instructor_id, fecha)
+        )
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        cursor.close()
+        conn.close()

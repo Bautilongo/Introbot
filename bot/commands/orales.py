@@ -8,6 +8,8 @@ import pytz
 
 # === Funciones de base de datos ===
 from bot.db import get_orales, set_orales
+# Agregar import para la nueva función de DB
+from bot.db import aprobar_oral
 
 # === Configuración de zona horaria (Argentina) ===
 argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
@@ -57,7 +59,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
             )
 
             # Log público en canal de log
-            log_channel = discord.utils.get(interaction.guild.text_channels, id=1277766059788603432)
+            log_channel = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
             if log_channel:
                 log_embed = discord.Embed(
                     title="📝 Edición manual de orales",
@@ -158,8 +160,8 @@ def get_sync_command() -> app_commands.Command:
             await interaction.followup.send("❌ No tienes permiso para usar este comando.", ephemeral=True)
             return
 
-        canales_orales = [1066538858533105684, 1066538879294914560]
-        canal_log = discord.utils.get(interaction.guild.text_channels, id=1277766059788603432)
+        canales_orales = [1329681531626852364, 1329681543156994130]
+        canal_log = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
 
         if not canal_log:
             await interaction.followup.send("❌ No se encontró el canal de log.", ephemeral=True)
@@ -202,3 +204,80 @@ def get_sync_command() -> app_commands.Command:
         await interaction.followup.send(f"✅ Orales sincronizados correctamente para hoy ({hoy}).", ephemeral=True)
 
     return sync_orales
+
+# ================================
+# Slash command: /aprobar_oral
+# Registra que un usuario pasó el examen oral
+# ================================
+def get_aprobar_oral_command() -> app_commands.Command:
+    @app_commands.command(
+        name="aprobar_oral",
+        description="Registra que un usuario pasó el examen oral"
+    )
+    @app_commands.checks.has_permissions(kick_members=True)
+    @app_commands.describe(user_id="Discord ID del usuario aprobado")
+    async def aprobar_oral_cmd(interaction: discord.Interaction, user_id: str):
+        await interaction.response.defer(ephemeral=True)
+        try:
+            uid = int(user_id)
+        except ValueError:
+            await interaction.followup.send("❌ El ID debe ser un número válido.", ephemeral=True)
+            return
+
+        instructor_id = interaction.user.id
+        fecha = datetime.now(argentina_tz).date()
+        log_channel = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
+        passed_channel = discord.utils.get(interaction.guild.text_channels, id=1329681531626852364)
+        aprobado = False
+
+        try:
+            aprobar_oral(uid, instructor_id, fecha)
+            aprobado = True
+            # Contar y actualizar la cantidad de orales corregidos por el instructor ese día
+            cantidad_actual = get_orales(instructor_id, str(fecha))
+            nueva_cantidad = cantidad_actual + 1
+            set_orales(instructor_id, nueva_cantidad, str(fecha))
+
+            # Actualizar o enviar mensaje de cantidad de orales corregidos en el canal de logs
+            if log_channel:
+                actualizado = False
+                async for msg in log_channel.history(limit=100):
+                    if (
+                        msg.author == interaction.client.user and
+                        f"Orales corregidos de <@{instructor_id}>" in msg.content and
+                        msg.created_at.astimezone(argentina_tz).date() == fecha
+                    ):
+                        await msg.edit(content=f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
+                        actualizado = True
+                        break
+                if not actualizado:
+                    await log_channel.send(f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
+
+            if passed_channel:
+                await passed_channel.send(
+                    f"✅ Usuario <@{uid}> aprobado en el examen oral por <@{instructor_id}> el {fecha}."
+                )
+
+            await interaction.followup.send(
+                f"✅ Usuario <@{uid}> registrado como aprobado en el examen oral por {interaction.user.mention} el {fecha}.",
+                ephemeral=True
+            )
+        except Exception as e:
+            # Manejo de error por clave primaria duplicada (usuario ya aprobado)
+            if "Duplicate entry" in str(e) or "PRIMARY" in str(e):
+                await interaction.followup.send(
+                    f"❌ El usuario <@{uid}> ya está registrado como aprobado.",
+                    ephemeral=True
+                )
+            else:
+                await interaction.followup.send(
+                    f"❌ Error al registrar el aprobado: {e}",
+                    ephemeral=True  
+                )
+
+    return aprobar_oral_cmd
+
+# No hay eventos en este archivo, solo comandos y clases.
+
+# Al final del archivo, exportar el nuevo comando para ser registrado en main.py
+# (o agrégalo donde se registran los comandos en tu setup_hook)

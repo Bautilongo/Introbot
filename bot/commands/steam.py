@@ -70,9 +70,9 @@ def get_steam_commands():
         await interaction.response.defer(ephemeral=True)
 
         # Canales específicos (IDs hardcodeados)
-        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1066538430147870841)
-        target_channel = discord.utils.get(interaction.guild.text_channels, id=1181794301836001392)
-        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1194118121720660038)
+        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1329623820792889427)
+        target_channel = discord.utils.get(interaction.guild.text_channels, id=1329635224535044197)
+        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1329161748170674210)
 
         if not steam_channel or not target_channel or not voice_channel:
             await interaction.followup.send("No se encontraron los canales requeridos.", ephemeral=True)
@@ -111,7 +111,7 @@ def get_steam_commands():
         await interaction.response.defer(ephemeral=True)
         hex_id = steam_url_to_hex(steam_url)
         if hex_id:
-            embed = discord.Embed(title="Conversión a Steam Hex", color=discord.Color.dark_grey())
+            embed = discord.Embed(title="Conversión a Steam Hex", color=discord.Color.green())
             embed.add_field(name="Steam URL", value=f"```{steam_url}```", inline=False)
             embed.add_field(name="Steam Hex", value=f"```steam:{hex_id}```", inline=False)
             await interaction.followup.send(embed=embed)
@@ -127,7 +127,7 @@ def get_steam_commands():
     async def ver_steam_hex(interaction: Interaction, usuario: discord.User):
         await interaction.response.defer(ephemeral=True)
 
-        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1066538430147870841)
+        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1329623820792889427)
         if not steam_channel:
             await interaction.followup.send("❌ Canal de Steam Hexes no encontrado.", ephemeral=True)
             return
