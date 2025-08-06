@@ -59,9 +59,10 @@ CREATE TABLE oral_submissions (
     UNIQUE KEY unique_user_date (user_id, date)
 );
 CREATE TABLE failed (
-    user_id BIGINT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
     instructor_id BIGINT NOT NULL,
     date DATE NOT NULL,
-    note TEXT
+    note TEXT,
+    PRIMARY KEY (user_id, date)
 );
 ```
