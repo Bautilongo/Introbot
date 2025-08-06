@@ -1,0 +1,5 @@
+# Ignorar todas las carpetas __pycache__ en cualquier parte del repo
+**/__pycache__/
+
+# Ignorar todos los archivos compilados de Python
+*.py[cod]
