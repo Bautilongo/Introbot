@@ -33,5 +33,36 @@ mysql-connector-python
 
 
 ### Instalar todo:
-```bash
+```cmd
 pip install -r requirements.txt
+```
+
+---
+
+## 🛢️ Base de datos
+
+### Nombre: ```bot```
+
+### Tablas:
+
+```sql
+CREATE TABLE passed (
+    user_id BIGINT PRIMARY KEY,
+    instructor_id BIGINT NOT NULL,
+    date DATE NOT NULL
+);
+CREATE TABLE oral_submissions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    date DATE NOT NULL,
+    count INT NOT NULL,
+    UNIQUE KEY unique_user_date (user_id, date)
+);
+CREATE TABLE failed (
+    user_id BIGINT NOT NULL,
+    instructor_id BIGINT NOT NULL,
+    date DATE NOT NULL,
+    note TEXT,
+    PRIMARY KEY (user_id, date)
+);
+```
