@@ -11,7 +11,7 @@ from discord.ext import tasks
 # === Módulos del proyecto ===
 from config import TOKEN  # token del bot guardado como string en una variable llamada TOKEN (mejor manejarlo con .env)
 from bot.db import get_orales, set_orales  # funciones para manejar la base de datos MySQL
-from bot.commands.orales import get_orales_command, get_sync_command, get_aprobar_oral_command  # incluye el /orales, /sync y /aprobar_oral
+from bot.commands.orales import get_orales_command, get_sync_command, get_aprobar_oral_command, get_desaprobar_oral_command  # incluye el /orales, /sync y /aprobar_oral
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
@@ -58,6 +58,7 @@ class MyClient(discord.Client):
 
         # Comando para aprobar oral
         self.tree.add_command(get_aprobar_oral_command(), guild=MY_GUILD)
+        self.tree.add_command(get_desaprobar_oral_command(), guild=MY_GUILD)
 
         # Sincronizo comandos con Discord
         await self.tree.sync(guild=MY_GUILD)
