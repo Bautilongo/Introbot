@@ -60,6 +60,8 @@ class MyClient(discord.Client):
         self.tree.add_command(get_aprobar_oral_command(), guild=MY_GUILD)
         self.tree.add_command(get_desaprobar_oral_command(), guild=MY_GUILD)
 
+        self.tree.add_command(get_sync_command(), guild=MY_GUILD)
+
         # Sincronizo comandos con Discord
         await self.tree.sync(guild=MY_GUILD)
 

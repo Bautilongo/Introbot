@@ -2,7 +2,7 @@
 import discord
 from discord import app_commands
 from discord.ui import Button, View, Modal, TextInput
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 import pytz
 
@@ -19,25 +19,27 @@ argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
 # Cuando se clickea, abre un modal para editar
 # ================================
 class EditOralesButton(Button):
-    def __init__(self, user: discord.Member, date_str: str):
+    def __init__(self, user: discord.Member, date_str: str, parent_view=None):
         # Le pongo de label el nombre del usuario
         super().__init__(label=user.display_name, style=discord.ButtonStyle.primary)
         self.user = user
         self.date_str = date_str
+        self.parent_view = parent_view
 
     async def callback(self, interaction: discord.Interaction):
         # Abre el modal cuando se toca el botón
-        modal = EditOralesModal(self.user, self.date_str)
+        modal = EditOralesModal(self.user, self.date_str, parent_view=self.parent_view)
         await interaction.response.send_modal(modal)
 
 # ================================
 # Componente: Modal para editar la cantidad de orales
 # ================================
 class EditOralesModal(Modal, title="Editar cantidad de orales"):
-    def __init__(self, user: discord.Member, date_str: str):
+    def __init__(self, user: discord.Member, date_str: str, parent_view=None):
         super().__init__()
         self.user = user
         self.date_str = date_str
+        self.parent_view = parent_view
 
         # Campo de texto para ingresar la cantidad nueva
         self.add_item(TextInput(label="Nueva cantidad", placeholder="Ej: 3", min_length=1, max_length=3))
@@ -59,8 +61,8 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
             )
 
             # Log público en canal de log
-            log_channel = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
-            if log_channel:
+            cmd_channel = discord.utils.get(interaction.guild.text_channels, id=1329621441142067301)
+            if cmd_channel:
                 log_embed = discord.Embed(
                     title="📝 Edición manual de orales",
                     color=discord.Color.orange()
@@ -69,7 +71,20 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 log_embed.add_field(name="Fecha", value=self.date_str, inline=True)
                 log_embed.add_field(name="Nueva cantidad", value=str(nueva_cantidad), inline=True)
                 log_embed.set_footer(text=f"Editado por {interaction.user}", icon_url=interaction.user.display_avatar.url)
-                await log_channel.send(embed=log_embed)
+                await cmd_channel.send(embed=log_embed)
+
+            # Actualizar el mensaje original del embed si existe
+            if self.parent_view and self.parent_view.message:
+                # Recalcular los datos y actualizar el embed
+                miembros_permisos = self.parent_view.miembros_permisos
+                data_dia = {}
+                for miembro in miembros_permisos:
+                    count = get_orales(miembro.id, self.date_str)
+                    if count > 0:
+                        data_dia[str(miembro.id)] = count
+                embed = build_orales_embed(self.date_str, data_dia, interaction, edit_mode=True)
+                new_view = OralesView(datetime.strptime(self.date_str, "%Y-%m-%d").date(), interaction, miembros_permisos, data_dia, edit_mode=True, message=self.parent_view.message)
+                await self.parent_view.message.edit(embed=embed, view=new_view)
 
         except ValueError:
             await interaction.response.send_message("❌ Ingresa un número válido para la cantidad.", ephemeral=True)
@@ -81,15 +96,109 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
 # Lista cuántos orales corrigió cada ayudante en una fecha
 # Permite editar desde botones -> modal
 # ================================
+class OralesView(View):
+    def __init__(self, fecha: datetime.date, interaction: discord.Interaction, miembros_permisos, data_dia, edit_mode=False, message=None):
+        super().__init__(timeout=180)
+        self.fecha = fecha
+        self.interaction = interaction
+        self.miembros_permisos = miembros_permisos
+        self.data_dia = data_dia
+        self.edit_mode = edit_mode
+        self.message = message  # Guarda el mensaje para poder editarlo luego
+        self.update_buttons()
+
+    def update_buttons(self):
+        self.clear_items()
+        today = datetime.now(argentina_tz).date()
+        if not self.edit_mode:
+            # Botón para ir a la fecha anterior
+            self.add_item(FechaNavButton(label="⬅️", delta=-1))
+            # Botón para ir a la fecha siguiente solo si no es hoy
+            if self.fecha < today:
+                self.add_item(FechaNavButton(label="➡️", delta=1))
+            # Botón de lápiz para entrar en modo edición
+            self.add_item(EnterEditModeButton())
+        else:
+            # En modo edición: un botón por usuario para editar
+            for uid in self.data_dia:
+                user = self.interaction.guild.get_member(int(uid))
+                if user:
+                    self.add_item(EditOralesButton(user=user, date_str=str(self.fecha), parent_view=self))
+            # Botón para salir del modo edición
+            self.add_item(ExitEditModeButton())
+
+class FechaNavButton(Button):
+    def __init__(self, label, delta):
+        super().__init__(label=label, style=discord.ButtonStyle.secondary)
+        self.delta = delta
+
+    async def callback(self, interaction: discord.Interaction):
+        view: OralesView = self.view
+        nueva_fecha = view.fecha + timedelta(days=self.delta)
+        fecha_str = str(nueva_fecha)
+        miembros_permisos = [
+            m for m in interaction.guild.members
+            if m.guild_permissions.kick_members and not m.bot
+        ]
+        data_dia = {}
+        for miembro in miembros_permisos:
+            count = get_orales(miembro.id, fecha_str)
+            if count > 0:
+                data_dia[str(miembro.id)] = count
+        embed = build_orales_embed(nueva_fecha, data_dia, interaction, edit_mode=False)
+        new_view = OralesView(nueva_fecha, interaction, miembros_permisos, data_dia, edit_mode=False)
+        await interaction.response.edit_message(embed=embed, view=new_view)
+
+class EnterEditModeButton(Button):
+    def __init__(self):
+        super().__init__(emoji="✏️", style=discord.ButtonStyle.primary)
+
+    async def callback(self, interaction: discord.Interaction):
+        view: OralesView = self.view
+        embed = build_orales_embed(view.fecha, view.data_dia, interaction, edit_mode=True)
+        new_view = OralesView(view.fecha, interaction, view.miembros_permisos, view.data_dia, edit_mode=True)
+        await interaction.response.edit_message(embed=embed, view=new_view)
+
+class ExitEditModeButton(Button):
+    def __init__(self):
+        super().__init__(label="Salir", style=discord.ButtonStyle.secondary)
+
+    async def callback(self, interaction: discord.Interaction):
+        view: OralesView = self.view
+        embed = build_orales_embed(view.fecha, view.data_dia, interaction, edit_mode=False)
+        new_view = OralesView(view.fecha, interaction, view.miembros_permisos, view.data_dia, edit_mode=False)
+        await interaction.response.edit_message(embed=embed, view=new_view)
+
+def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
+    fecha_str = str(fecha)
+    if not data_dia:
+        desc = "Ningún ayudante corrigió orales en esta fecha."
+    elif edit_mode:
+        desc = "Selecciona un usuario para editar la cantidad de orales."
+    else:
+        desc = "Haz clic en el botón ✏️ para editar la cantidad de orales."
+    embed = discord.Embed(
+        title=f"📚 Orales corregidos - {fecha_str}",
+        description=desc,
+        color=discord.Color.blurple()
+    )
+    if data_dia:
+        for uid, total in data_dia.items():
+            user = interaction.guild.get_member(int(uid))
+            if user:
+                embed.add_field(
+                    name="",
+                    value=f"<@{uid}> — **{total}** orales",
+                    inline=False
+                )
+    return embed
+
 def get_orales_command() -> app_commands.Command:
     @app_commands.command(name="orales", description="Ver y editar los orales corregidos por fecha")
     @app_commands.checks.has_permissions(kick_members=True)
     @app_commands.describe(fecha="Fecha en formato YYYY-MM-DD (opcional, por defecto hoy)")
     async def orales(interaction: discord.Interaction, fecha: Optional[str] = None):
         await interaction.response.defer(ephemeral=True)
-        
-
-        # Si no se pasa una fecha, uso hoy
         try:
             if fecha:
                 fecha_consulta = datetime.strptime(fecha, "%Y-%m-%d").date()
@@ -99,48 +208,28 @@ def get_orales_command() -> app_commands.Command:
             await interaction.followup.send("Formato de fecha inválido. Usa YYYY-MM-DD.", ephemeral=True)
             return
 
-        fecha_str = str(fecha_consulta)
+        today = datetime.now(argentina_tz).date()
+        if fecha_consulta > today:
+            await interaction.followup.send("❌ No puedes consultar orales de una fecha futura.", ephemeral=True)
+            return
 
-        # Filtro los miembros que tienen permisos de kick (ayudantes)
+        fecha_str = str(fecha_consulta)
         miembros_permisos = [
             m for m in interaction.guild.members
             if m.guild_permissions.kick_members and not m.bot
         ]
-
-        # Consulto cuántos orales hizo cada uno
         data_dia = {}
         for miembro in miembros_permisos:
             count = get_orales(miembro.id, fecha_str)
             if count > 0:
                 data_dia[str(miembro.id)] = count
 
-        # Si nadie hizo nada ese día
-        if not data_dia:
-            await interaction.followup.send(f"Ningún ayudante corrigió orales el {fecha_str}.", ephemeral=True)
-            return
-
-        # Armo el embed con los resultados
-        embed = discord.Embed(
-            title=f"📚 Orales corregidos - {fecha_str}",
-            description="Haz clic en el botón de un usuario para editar su cantidad.",
-            color=discord.Color.blurple()
-        )
-
-        view = View(timeout=180)  # Vista con botones
-
-        for uid, total in data_dia.items():
-            user = interaction.guild.get_member(int(uid))
-            if user:
-                embed.add_field(
-                    name=user.display_name,
-                    value=f"<@{uid}> — **{total}** orales",
-                    inline=False
-                )
-                # Agrego botón por usuario
-                view.add_item(EditOralesButton(user=user, date_str=fecha_str))
-
-        # Mando embed con los botones de edición
-        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        embed = build_orales_embed(fecha_consulta, data_dia, interaction, edit_mode=False)
+        # Enviar mensaje y guardar referencia para edición posterior
+        # Cambia view=None por view=discord.ui.View() para evitar el error
+        msg = await interaction.followup.send(embed=embed, view=discord.ui.View(), ephemeral=True)
+        view = OralesView(fecha_consulta, interaction, miembros_permisos, data_dia, edit_mode=False, message=msg)
+        await msg.edit(view=view)
 
     # Devuelvo el comando listo para registrarlo
     return orales
@@ -148,7 +237,7 @@ def get_orales_command() -> app_commands.Command:
 
 # ================================
 # Slash command: /sync
-# Permite sincronizar orales corregidos hoy en caso de que el bot no estuviera en línea al momento del evento a escuchar en counts.py
+# Permite sincronizar orales corregidos hoy en caso de que el bot no estuviera en línea al momento del evento a escuchar in counts.py
 # ================================
 
 def get_sync_command() -> app_commands.Command:
@@ -158,14 +247,14 @@ def get_sync_command() -> app_commands.Command:
         await interaction.response.defer(ephemeral=True)
 
         if interaction.user.id != 837880916105232495:
-            await interaction.followup.send("❌ No tienes permiso para usar este comando.", ephemeral=True)
+            await interaction.followup.send("`❌`<s No tienes permiso para usar este comando.", ephemeral=True)
             return
 
         canales_orales = [1329681531626852364, 1329681543156994130]
         canal_log = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
 
         if not canal_log:
-            await interaction.followup.send("❌ No se encontró el canal de log.", ephemeral=True)
+            await interaction.followup.send("`❌` No se encontró el canal de log.", ephemeral=True)
             return
 
         hoy = str(datetime.now(argentina_tz).date())
@@ -188,21 +277,31 @@ def get_sync_command() -> app_commands.Command:
         for uid, count in nuevos_contadores.items():
             set_orales(uid, count, hoy)
 
-        for uid, count in nuevos_contadores.items():
-            actualizado = False
-            async for msg in canal_log.history(limit=100):
+        # Actualizar mensajes existentes en canal de log
+        async for msg in canal_log.history(limit=100):
+            for uid, count in nuevos_contadores.items():
                 if (
                     msg.author == interaction.client.user and
                     f"Orales corregidos de <@{uid}>" in msg.content and
                     msg.created_at.astimezone(argentina_tz).date() == datetime.now(argentina_tz).date()
                 ):
                     await msg.edit(content=f"Orales corregidos de <@{uid}>: {count}")
-                    actualizado = True
+
+        # Enviar mensajes nuevos si no existen
+        for uid, count in nuevos_contadores.items():
+            existe = False
+            async for msg in canal_log.history(limit=100):
+                if (
+                    msg.author == interaction.client.user and
+                    f"Orales corregidos de <@{uid}>" in msg.content and
+                    msg.created_at.astimezone(argentina_tz).date() == datetime.now(argentina_tz).date()
+                ):
+                    existe = True
                     break
-            if not actualizado:
+            if not existe:
                 await canal_log.send(f"Orales corregidos de <@{uid}>: {count}")
 
-        await interaction.followup.send(f"✅ Orales sincronizados correctamente para hoy ({hoy}).", ephemeral=True)
+        await interaction.followup.send(f"`✅` Orales sincronizados correctamente para hoy ({hoy}).", ephemeral=True)
 
     return sync_orales
 
@@ -222,7 +321,7 @@ def get_aprobar_oral_command() -> app_commands.Command:
         try:
             uid = int(user_id)
         except ValueError:
-            await interaction.followup.send("❌ El ID debe ser un número válido.", ephemeral=True)
+            await interaction.followup.send("`❌` El ID debe ser un número válido.", ephemeral=True)
             return
 
         instructor_id = interaction.user.id
@@ -256,11 +355,11 @@ def get_aprobar_oral_command() -> app_commands.Command:
 
             if passed_channel:
                 await passed_channel.send(
-                    f"✅ Usuario <@{uid}> aprobado en el examen oral por <@{instructor_id}> el {fecha}."
+                    f"`✅` <@{uid}>\n`Instructor:` <@{instructor_id}>\n`Fecha:` {fecha}."
                 )
 
             await interaction.followup.send(
-                f"✅ Usuario <@{uid}> registrado como aprobado en el examen oral por {interaction.user.mention} el {fecha}.",
+                f"`✅` <@{uid}> aprobado correctamente",
                 ephemeral=True
             )
         except Exception as e:
@@ -296,18 +395,18 @@ def get_desaprobar_oral_command() -> app_commands.Command:
         try:
             uid = int(user_id)
         except ValueError:
-            await interaction.followup.send("❌ El ID debe ser un número válido.", ephemeral=True)
+            await interaction.followup.send("`❌` El ID debe ser un número válido.", ephemeral=True)
             return
 
         # Validar que la nota no esté vacía o solo espacios
         if not note or not note.strip():
-            await interaction.followup.send("❌ Debes ingresar un motivo o nota para el desaprobado.", ephemeral=True)
+            await interaction.followup.send("`❌` Debes ingresar un motivo o nota para el desaprobado.", ephemeral=True)
             return
         
         # Verificar si ya está aprobado
         if ya_aprobado(uid):
             await interaction.followup.send(
-                f"❌ El usuario <@{uid}> ya está aprobado y no puede ser desaprobado.",
+                f"`❌` <@{uid}> ya está aprobado y no puede ser desaprobado.",
                 ephemeral=True
                 
             )
@@ -322,7 +421,7 @@ def get_desaprobar_oral_command() -> app_commands.Command:
         # Verificar si ya desaprobó en esta oposición
         if ya_desaprobo_esta_oposicion(uid, fecha):
             await interaction.followup.send(
-                f"❌ El usuario <@{uid}> ya fue desaprobado en esta oposición ({fecha.date()}). Debe esperar a la próxima.",
+                f"`❌` <@{uid}> ya desaprobó en estas oposiciones `({fecha.date()})`. Debe esperar a las próximas.",
                 ephemeral=True
             )
             print("Pasó el chequeo de ya desaprobado")
@@ -354,15 +453,15 @@ def get_desaprobar_oral_command() -> app_commands.Command:
                 
             if failed_channel:
                 await failed_channel.send(
-                    f"❌ Usuario <@{uid}> desaprobó el examen oral por <@{instructor_id}> el {fecha.date()}.\nMotivo: {note}"
+                    f"`❌` <@{uid}> | {uid} \n`Instructor:`<@{instructor_id}>\n`Fecha:` {fecha.date()}.\n`Motivo:` {note}"
                 )
             await interaction.followup.send(
-                f"❌ Usuario <@{uid}> desaprobó el correctamente.",
+                f"`❌` Usuario <@{uid}> desaprobado correctamente.",
                 ephemeral=True
             )
         except Exception as e:
             await interaction.followup.send(
-                f"❌ Error al registrar el desaprobado: {e}",
+                f"`❌` Error al registrar el desaprobado: {e}",
                 ephemeral=True
             )
 
