@@ -87,9 +87,9 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 await self.parent_view.message.edit(embed=embed, view=new_view)
 
         except ValueError:
-            await interaction.response.send_message("❌ Ingresa un número válido para la cantidad.", ephemeral=True)
+            await interaction.response.send_message("`❌` Ingresa un número válido para la cantidad.", ephemeral=True)
         except Exception as e:
-            await interaction.response.send_message(f"❌ Error al guardar los cambios: {e}", ephemeral=True)
+            await interaction.response.send_message(f"`❌` Error al guardar los cambios: {e}", ephemeral=True)
 
 # ================================
 # Slash command: /orales
@@ -210,7 +210,7 @@ def get_orales_command() -> app_commands.Command:
 
         today = datetime.now(argentina_tz).date()
         if fecha_consulta > today:
-            await interaction.followup.send("❌ No puedes consultar orales de una fecha futura.", ephemeral=True)
+            await interaction.followup.send("`❌` No puedes consultar orales de una fecha futura.", ephemeral=True)
             return
 
         fecha_str = str(fecha_consulta)
@@ -345,6 +345,7 @@ def get_aprobar_oral_command() -> app_commands.Command:
                     if (
                         msg.author == interaction.client.user and
                         f"Orales corregidos de <@{instructor_id}>" in msg.content and
+                        # FIX: fecha ya es date, no llamar .date()
                         msg.created_at.astimezone(argentina_tz).date() == fecha
                     ):
                         await msg.edit(content=f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
@@ -366,12 +367,12 @@ def get_aprobar_oral_command() -> app_commands.Command:
             # Manejo de error por clave primaria duplicada (usuario ya aprobado)
             if "Duplicate entry" in str(e) or "PRIMARY" in str(e):
                 await interaction.followup.send(
-                    f"❌ El usuario <@{uid}> ya está registrado como aprobado.",
+                    f"`❌` El usuario <@{uid}> ya está registrado como aprobado.",
                     ephemeral=True
                 )
             else:
                 await interaction.followup.send(
-                    f"❌ Error al registrar el aprobado: {e}",
+                    f"`❌` Error al registrar el aprobado: {e}",
                     ephemeral=True  
                 )
 
@@ -390,53 +391,51 @@ def get_desaprobar_oral_command() -> app_commands.Command:
     @app_commands.describe(user_id="Discord ID del usuario desaprobado", note="Motivo o nota (obligatorio)")
     async def desaprobar_oral_cmd(interaction: discord.Interaction, user_id: str, note: str):
         await interaction.response.defer(ephemeral=True)
-        print("Comando /desaprobar_oral ejecutado")
+        print("[DEBUG] Comando /desaprobar_oral ejecutado")
 
+        # Validar formato de ID
         try:
             uid = int(user_id)
         except ValueError:
             await interaction.followup.send("`❌` El ID debe ser un número válido.", ephemeral=True)
             return
 
-        # Validar que la nota no esté vacía o solo espacios
-        if not note or not note.strip():
+        # Validar que la nota no esté vacía
+        if not note.strip():
             await interaction.followup.send("`❌` Debes ingresar un motivo o nota para el desaprobado.", ephemeral=True)
             return
-        
-        # Verificar si ya está aprobado
+
+        # Evitar desaprobar a un usuario ya aprobado
         if ya_aprobado(uid):
             await interaction.followup.send(
                 f"`❌` <@{uid}> ya está aprobado y no puede ser desaprobado.",
                 ephemeral=True
-                
             )
-            print("Pasó el chequeo de aprobado")
+            print("[DEBUG] Usuario ya aprobado, operación cancelada")
             return
 
         instructor_id = interaction.user.id
-        fecha = datetime.now(argentina_tz)
+        fecha = datetime.now(argentina_tz).date()
         log_channel = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
         failed_channel = discord.utils.get(interaction.guild.text_channels, id=1329681543156994130)
 
         # Verificar si ya desaprobó en esta oposición
         if ya_desaprobo_esta_oposicion(uid, fecha):
             await interaction.followup.send(
-                f"`❌` <@{uid}> ya desaprobó en estas oposiciones `({fecha.date()})`. Debe esperar a las próximas.",
+                f"`❌` <@{uid}> ya desaprobó en estas oposiciones ({fecha}). Debe esperar a las próximas.",
                 ephemeral=True
             )
-            print("Pasó el chequeo de ya desaprobado")
             return
 
         try:
-            print("Intentando desaprobar:", uid, instructor_id, fecha.date(), note)
-            desaprobar_oral(uid, instructor_id, fecha.date(), note)
-            print("Desaprobación registrada correctamente")
-            # Sumar uno a los exámenes corregidos del instructor
-            cantidad_actual = get_orales(instructor_id, str(fecha.date()))
-            nueva_cantidad = cantidad_actual + 1
-            set_orales(instructor_id, nueva_cantidad, str(fecha.date()))
+            # Registrar desaprobación y sumar 1 oral corregido (solo una vez, en la función de db)
+            print(f"[DEBUG] Registrando desaprobación: uid={uid}, instructor={instructor_id}, fecha={fecha}, nota='{note}'")
+            desaprobar_oral(uid, instructor_id, fecha, note)
 
-            # Actualizar o enviar mensaje de cantidad de orales corregidos en el canal de logs
+            # Obtener la cantidad actualizada (NO volver a sumar aquí)
+            cantidad_actual = get_orales(instructor_id, str(fecha))
+
+            # Actualizar o enviar mensaje en canal de logs
             if log_channel:
                 actualizado = False
                 async for msg in log_channel.history(limit=100):
@@ -445,21 +444,29 @@ def get_desaprobar_oral_command() -> app_commands.Command:
                         f"Orales corregidos de <@{instructor_id}>" in msg.content and
                         msg.created_at.astimezone(argentina_tz).date() == fecha
                     ):
-                        await msg.edit(content=f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
+                        await msg.edit(content=f"Orales corregidos de <@{instructor_id}>: {cantidad_actual}")
                         actualizado = True
+                        print("[DEBUG] Mensaje de log actualizado")
                         break
                 if not actualizado:
-                    await log_channel.send(f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
-                
+                    await log_channel.send(f"Orales corregidos de <@{instructor_id}>: {cantidad_actual}")
+                    print("[DEBUG] Mensaje de log enviado nuevo")
+
+            # Notificar en canal de desaprobados
             if failed_channel:
                 await failed_channel.send(
-                    f"`❌` <@{uid}> | {uid} \n`Instructor:`<@{instructor_id}>\n`Fecha:` {fecha.date()}.\n`Motivo:` {note}"
+                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {fecha}.\n`Motivo:` {note}"
                 )
+                print("[DEBUG] Mensaje enviado a canal de desaprobados")
+
+            # Confirmar al ejecutor
             await interaction.followup.send(
                 f"`❌` Usuario <@{uid}> desaprobado correctamente.",
                 ephemeral=True
             )
+
         except Exception as e:
+            print(f"[ERROR] {e}")
             await interaction.followup.send(
                 f"`❌` Error al registrar el desaprobado: {e}",
                 ephemeral=True
