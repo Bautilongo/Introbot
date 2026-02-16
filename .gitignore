@@ -3,3 +3,6 @@
 
 # Ignorar todos los archivos compilados de Python
 *.py[cod]
+
+# Ignorar las databases
+*.db

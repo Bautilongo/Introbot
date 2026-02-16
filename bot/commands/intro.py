@@ -1,7 +1,17 @@
 # === Imports necesarios ===
 from discord import app_commands, Interaction
 import discord
+import re
 from datetime import datetime, timezone, timedelta
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+INTRO_CHANNEL_ID = int(os.getenv("INTRO_CHANNEL_ID"))
+STEAM_CHANNEL_ID = int(os.getenv("STEAM_CHANNEL_ID"))
+INTRO_ROLE_ID = int(os.getenv("INTRO_ROLE_ID"))
+
 
 # === Configuración de zona horaria (Argentina) ===
 argentina_tz = discord.utils.utcnow().astimezone().tzinfo
@@ -15,7 +25,37 @@ current_intro = None
 # /intro_start y /intro_finish
 # ================================================
 def get_intro_commands(client: discord.Client):
-    global current_intro  # Necesito acceso a la variable global
+    global current_intro  # Acceso a la variable global
+
+    # ========================================
+    # Botón para finalizar la intro
+    # Crea un botón que ejecute /intro_finish
+    # ========================================
+
+    class IntroButton(discord.ui.DynamicItem[discord.ui.Button], template=r'user:(?P<id>[0-9]+)'):
+        def __init__(self, user_id: int):
+            self.user_id: int = user_id
+            super().__init__(
+                discord.ui.Button(
+                    label="Finalizar intro",
+                    style=discord.ButtonStyle.red,
+                    custom_id=f"user:{user_id}",  # custom_id inicial
+                    emoji="✂️",
+                )
+            )
+
+        @classmethod
+        async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.Button, match: re.Match[str], /):
+            user_id = int(match["id"])
+            return cls(user_id)
+
+        async def interaction_check(self, interaction: discord.Interaction) -> bool:
+            # Solo quien inició la intro puede usar el botón
+            return interaction.user.id == self.user_id
+
+        async def callback(self, interaction: discord.Interaction):
+            await finish_intro(interaction, interaction.client)
+
 
     # ========================================
     # /intro_start
@@ -27,27 +67,27 @@ def get_intro_commands(client: discord.Client):
         global current_intro
         await interaction.response.defer(ephemeral=True)
 
-        # Obtengo canales y rol necesarios
-        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1329161748170674210)
-        steam_channel = discord.utils.get(interaction.guild.text_channels, id=1329623820792889427)
-        role = discord.utils.get(interaction.guild.roles, id=1329164463504625684)
+        # Obtener canales y rol necesarios
+        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=INTRO_CHANNEL_ID)
+        steam_channel = discord.utils.get(interaction.guild.text_channels, id=STEAM_CHANNEL_ID)
+        role = discord.utils.get(interaction.guild.roles, id=INTRO_ROLE_ID)
 
-        # Verifico que todo esté configurado
+        # Verificar que todo esté configurado
         if not voice_channel or not steam_channel or not role:
             await interaction.followup.send("Faltan canales o rol necesario.", ephemeral=True)
             return
 
-        # Evito múltiples intros al mismo tiempo
+        # Evitar múltiples intros al mismo tiempo
         if current_intro is not None:
             await interaction.followup.send("Ya hay una introducción en curso.", ephemeral=True)
             return
 
-        # Cierro el canal de voz para el rol "Introducción"
+        # Cerrar el canal de voz para el rol "Introducción"
         overwrite = voice_channel.overwrites_for(role)
         overwrite.connect = False
         await voice_channel.set_permissions(role, overwrite=overwrite)
 
-        # Verifico quién no mandó Steam Hex (en los últimos 7 días)
+        # Verificar quién no mandó Steam Hex (en los últimos 7 días)
         members = {
             m.id: m for m in voice_channel.members
             if not m.bot and not m.guild_permissions.kick_members
@@ -58,24 +98,27 @@ def get_intro_commands(client: discord.Client):
         senders = {m.author.id for m in messages}
         missing = [m for uid, m in members.items() if uid not in senders]
 
-        # Aviso por DM o en general a los que faltan
+        # Avisar por DM o en general a los que faltan
         for m in missing:
             try:
                 await m.send(f"No enviaste tu Steam Hex en <#{steam_channel.id}>.")
             except discord.Forbidden:
-                general = discord.utils.get(interaction.guild.text_channels, id=1329161748170674209)
+                general = discord.utils.get(interaction.guild.text_channels, id=INTRO_CHANNEL_ID)
                 await general.send(f"{m.mention}, no enviaste tu Steam Hex en <#{steam_channel.id}>.")
 
-        # Envío embed informando que la introducción comenzó
+        # Enviar el embed informando que la introducción comenzó
         embed = discord.Embed(
             title="Introducción iniciada",
             description="La introducción está en curso ⏳",
             color=discord.Color.green()
         )
         embed.set_footer(text=f"Iniciada por {interaction.user}", icon_url=interaction.user.display_avatar.url)
-        msg = await interaction.channel.send(embed=embed)
 
-        # Guardo la sesión de intro activa
+        view = discord.ui.View(timeout=None)
+        view.add_item(IntroButton(interaction.user.id))
+        msg = await interaction.channel.send(embed=embed, view=view)
+
+        # Guardar la sesión de intro activa
         current_intro = {
             "message": msg,
             "start_time": datetime.now(timezone.utc)
@@ -83,18 +126,25 @@ def get_intro_commands(client: discord.Client):
 
         await interaction.followup.send("Introducción iniciada y canal cerrado.", ephemeral=True)
 
-        # Cambio el estado del bot
+        # Cambiar el estado del bot
         await client.change_presence(
-            activity=discord.Activity(type=discord.ActivityType.listening, name=f"Introducción en {voice_channel.name}")
+            activity=discord.Activity(type=discord.ActivityType.listening, name=f"Introducción en curso!")
         )
 
     # ========================================
-    # /intro_finish
-    # Finaliza la introducción: abre canal y calcula duración
+    # Comando /intro_finish
+    # Llama a la función core 
     # ========================================
     @app_commands.command(name="intro_finish", description="Finaliza la introducción")
     @app_commands.checks.has_permissions(kick_members=True)
     async def intro_finish(interaction: Interaction):
+        await finish_intro(interaction, interaction.client)
+
+    # ========================================
+    # Función core para finalizar la introducción
+    # Finaliza la introducción, abre el canal y calcula la duración
+    # ========================================
+    async def finish_intro(interaction: Interaction, client: discord.Client):
         global current_intro
         await interaction.response.defer(ephemeral=True)
 
@@ -129,5 +179,6 @@ def get_intro_commands(client: discord.Client):
         await interaction.followup.send("Introducción finalizada y canal abierto.", ephemeral=True)
         await client.change_presence(status=discord.Status.online, activity=None)
 
-    # Devuelvo los comandos a registrar
+
+    # Devolver los comandos a registrar
     return [intro_start, intro_finish]

@@ -46,23 +46,65 @@ pip install -r requirements.txt
 ### Tablas:
 
 ```sql
+CREATE TABLE instructors (
+    id INTEGER PRIMARY KEY,
+    minimum BOOLEAN DEFAULT 0
+);
+
+
+CREATE TABLE weeks (
+    id INTEGER PRIMARY KEY,
+    date_start TEXT NOT NULL, 
+    date_end TEXT NOT NULL,
+    current BOOLEAN DEFAULT 0
+);
+
+CREATE TABLE sat_this_week (
+    user_id INTEGER NOT NULL,
+    week_id INTEGER NOT NULL,
+    sat BOOLEAN DEFAULT 0,
+    FOREIGN KEY(week_id) REFERENCES weeks(id)
+);
+
+CREATE TABLE weekly_counts (
+    instructor_id INTEGER NOT NULL,
+    week_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    minimum BOOLEAN DEFAULT 0,
+    UNIQUE(instructor_id, week_id)
+    FOREIGN KEY(instructor_id) REFERENCES instructors(id)
+    FOREIGN KEY(week_id) REFERENCES weeks(id)
+);
+
+CREATE TABLE daily_counts (
+    instructor_id INTEGER NOT NULL, 
+    date TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    edited BOOLEAN DEFAULT 0,
+    UNIQUE(instructor_id, date)
+    FOREIGN KEY(instructor_id) REFERENCES instructors(id)
+);
+
+CREATE TABLE submissions (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    instructor_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    week_id INTEGER NOT NULL,
+    UNIQUE(user_id, week_id),
+    FOREIGN KEY(instructor_id) REFERENCES instructors(id)
+    FOREIGN KEY(week_id) REFERENCES weeks(id)
+);
+
 CREATE TABLE passed (
-    user_id BIGINT PRIMARY KEY,
-    instructor_id BIGINT NOT NULL,
-    date DATE NOT NULL
+    submission_id INTEGER PRIMARY KEY,
+    FOREIGN KEY(submission_id) REFERENCES submissions(id)
 );
-CREATE TABLE oral_submissions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id BIGINT NOT NULL,
-    date DATE NOT NULL,
-    count INT NOT NULL,
-    UNIQUE KEY unique_user_date (user_id, date)
-);
+
 CREATE TABLE failed (
-    user_id BIGINT NOT NULL,
-    instructor_id BIGINT NOT NULL,
-    date DATE NOT NULL,
-    note TEXT,
-    PRIMARY KEY (user_id, date)
+    submission_id INTEGER PRIMARY KEY,
+    note TEXT NOT NULL,
+    FOREIGN KEY(submission_id) REFERENCES submissions(id)
 );
+
 ```

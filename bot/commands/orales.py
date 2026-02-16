@@ -4,12 +4,18 @@ from discord import app_commands
 from discord.ui import Button, View, Modal, TextInput
 from datetime import datetime, timedelta
 from typing import Optional
+from dotenv import load_dotenv
+import os
 import pytz
 
+# === Cargar el id de los canales para el feedback al aprobar o desaprobar a un usuario ===
+load_dotenv()
+PASSED_CHANNEL_ID = int(os.getenv("PASSED_CHANNEL_ID"))
+FAILED_CHANNEL_ID = int(os.getenv("FAILED_CHANNEL_ID"))
+REGISTER_CHANNEL_ID = int(os.getenv("REGISTER_CHANNEL_ID"))
+
 # === Funciones de base de datos ===
-from bot.db import get_orales, set_orales, aprobar_oral
-# Agregar import para la nueva función de DB
-from bot.db import desaprobar_oral, ya_desaprobo_esta_oposicion
+from ..db import get_daily_count, set_daily_count, oral_pass, oral_fail, already_sat_this_week, already_sat_this_week_set, set_current_week
 
 # === Configuración de zona horaria (Argentina) ===
 argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
@@ -52,7 +58,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 raise ValueError("La cantidad no puede ser negativa.")
 
             # Guardo en la base de datos
-            set_orales(self.user.id, nueva_cantidad, self.date_str)
+            set_daily_count(self.user.id, nueva_cantidad, self.date_str)
 
             # Notificación privada
             await interaction.response.send_message(
@@ -79,7 +85,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 miembros_permisos = self.parent_view.miembros_permisos
                 data_dia = {}
                 for miembro in miembros_permisos:
-                    count = get_orales(miembro.id, self.date_str)
+                    count = get_daily_count(miembro.id, self.date_str)
                     if count > 0:
                         data_dia[str(miembro.id)] = count
                 embed = build_orales_embed(self.date_str, data_dia, interaction, edit_mode=True)
@@ -142,7 +148,7 @@ class FechaNavButton(Button):
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = get_orales(miembro.id, fecha_str)
+            count = get_daily_count(miembro.id, fecha_str)
             if count > 0:
                 data_dia[str(miembro.id)] = count
         embed = build_orales_embed(nueva_fecha, data_dia, interaction, edit_mode=False)
@@ -220,7 +226,7 @@ def get_orales_command() -> app_commands.Command:
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = get_orales(miembro.id, fecha_str)
+            count = get_daily_count(miembro.id, fecha_str)
             if count > 0:
                 data_dia[str(miembro.id)] = count
 
@@ -236,79 +242,10 @@ def get_orales_command() -> app_commands.Command:
 
 
 # ================================
-# Slash command: /sync
-# Permite sincronizar orales corregidos hoy en caso de que el bot no estuviera en línea al momento del evento a escuchar in counts.py
-# ================================
-
-def get_sync_command() -> app_commands.Command:
-    @app_commands.command(name="sync", description="Sincroniza los orales corregidos hoy desde los canales de texto")
-    @app_commands.checks.has_permissions(kick_members=True)
-    async def sync_orales(interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
-
-        if interaction.user.id != 837880916105232495:
-            await interaction.followup.send("`❌`<s No tienes permiso para usar este comando.", ephemeral=True)
-            return
-
-        canales_orales = [1329681531626852364, 1329681543156994130]
-        canal_log = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
-
-        if not canal_log:
-            await interaction.followup.send("`❌` No se encontró el canal de log.", ephemeral=True)
-            return
-
-        hoy = str(datetime.now(argentina_tz).date())
-        nuevos_contadores = {}
-
-        for canal_id in canales_orales:
-            canal = discord.utils.get(interaction.guild.text_channels, id=canal_id)
-            if not canal:
-                continue
-
-            mensajes = [m async for m in canal.history(after=datetime.now(argentina_tz).replace(hour=0, minute=0, second=0, microsecond=0), limit=1000)]
-
-            for msg in mensajes:
-                if msg.author.bot:
-                    continue
-                uid = msg.author.id
-                nuevos_contadores.setdefault(uid, 0)
-                nuevos_contadores[uid] += 1
-
-        for uid, count in nuevos_contadores.items():
-            set_orales(uid, count, hoy)
-
-        # Actualizar mensajes existentes en canal de log
-        async for msg in canal_log.history(limit=100):
-            for uid, count in nuevos_contadores.items():
-                if (
-                    msg.author == interaction.client.user and
-                    f"Orales corregidos de <@{uid}>" in msg.content and
-                    msg.created_at.astimezone(argentina_tz).date() == datetime.now(argentina_tz).date()
-                ):
-                    await msg.edit(content=f"Orales corregidos de <@{uid}>: {count}")
-
-        # Enviar mensajes nuevos si no existen
-        for uid, count in nuevos_contadores.items():
-            existe = False
-            async for msg in canal_log.history(limit=100):
-                if (
-                    msg.author == interaction.client.user and
-                    f"Orales corregidos de <@{uid}>" in msg.content and
-                    msg.created_at.astimezone(argentina_tz).date() == datetime.now(argentina_tz).date()
-                ):
-                    existe = True
-                    break
-            if not existe:
-                await canal_log.send(f"Orales corregidos de <@{uid}>: {count}")
-
-        await interaction.followup.send(f"`✅` Orales sincronizados correctamente para hoy ({hoy}).", ephemeral=True)
-
-    return sync_orales
-
-# ================================
 # Slash command: /aprobar_oral
 # Registra que un usuario pasó el examen oral
 # ================================
+
 def get_aprobar_oral_command() -> app_commands.Command:
     @app_commands.command(
         name="aprobar_oral",
@@ -325,18 +262,18 @@ def get_aprobar_oral_command() -> app_commands.Command:
             return
 
         instructor_id = interaction.user.id
-        fecha = datetime.now(argentina_tz).date()
-        log_channel = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
-        passed_channel = discord.utils.get(interaction.guild.text_channels, id=1329681531626852364)
+        fecha = str(datetime.now(argentina_tz).date())
+        log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
+        passed_channel = discord.utils.get(interaction.guild.text_channels, id=PASSED_CHANNEL_ID)
         aprobado = False
 
         try:
-            aprobar_oral(uid, instructor_id, fecha)
+            oral_pass(uid, instructor_id, fecha)
             aprobado = True
             # Contar y actualizar la cantidad de orales corregidos por el instructor ese día
-            cantidad_actual = get_orales(instructor_id, str(fecha))
+            cantidad_actual = get_daily_count(instructor_id, str(fecha))
             nueva_cantidad = cantidad_actual + 1
-            set_orales(instructor_id, nueva_cantidad, str(fecha))
+            set_daily_count(instructor_id, nueva_cantidad, str(fecha))
 
             # Actualizar o enviar mensaje de cantidad de orales corregidos en el canal de logs
             if log_channel:
@@ -416,8 +353,8 @@ def get_desaprobar_oral_command() -> app_commands.Command:
 
         instructor_id = interaction.user.id
         fecha = datetime.now(argentina_tz).date()
-        log_channel = discord.utils.get(interaction.guild.text_channels, id=1329681518792278037)
-        failed_channel = discord.utils.get(interaction.guild.text_channels, id=1329681543156994130)
+        log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
+        failed_channel = discord.utils.get(interaction.guild.text_channels, id=FAILED_CHANNEL_ID)
 
         # Verificar si ya desaprobó en esta oposición
         if ya_desaprobo_esta_oposicion(uid, fecha):
@@ -430,10 +367,10 @@ def get_desaprobar_oral_command() -> app_commands.Command:
         try:
             # Registrar desaprobación y sumar 1 oral corregido (solo una vez, en la función de db)
             print(f"[DEBUG] Registrando desaprobación: uid={uid}, instructor={instructor_id}, fecha={fecha}, nota='{note}'")
-            desaprobar_oral(uid, instructor_id, fecha, note)
+            oral_fail(uid, instructor_id, fecha, note)
 
             # Obtener la cantidad actualizada (NO volver a sumar aquí)
-            cantidad_actual = get_orales(instructor_id, str(fecha))
+            cantidad_actual = get_daily_count(instructor_id, str(fecha))
 
             # Actualizar o enviar mensaje en canal de logs
             if log_channel:
@@ -526,6 +463,28 @@ def ya_aprobado(user_id: int) -> bool:
     finally:
         cursor.close()
         conn.close()
+
+# ================================
+# Slash command: /opos
+# Inicia las oposiciones de manera limpia
+# ================================
+def get_opos_command() -> app_commands.Command:
+    @app_commands.command(
+        name="iniciar_oposiciones",
+        description="Inicia las oposiciones de manera limpia"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)              # SOLO SE PUEDE USAR SI EL USUARIO TIENE PERMISOS PARA BANEAR USUARIOS
+    # @app_commands.describe()   # LA IDEA ES QUE SOLO LAS PERSONAS CON MAYOR RANGO LO PUEDAN HACER, HAY QUE AJUSTARLO A LOS PERMISOS DE CADA GUILD
+    async def opos(interaction: discord.Interaction, inicio: str, final: str):
+        await interaction.response.defer()
+        try:
+            set_current_week(inicio, final)
+            await interaction.followup.send("Se iniciaron las opos correctamente")
+        except ValueError as e:
+            await interaction.followup.send(f"No pudieron iniciarse las opos: {e}")
+            
+    return opos
+
 
 
 
