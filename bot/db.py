@@ -1,11 +1,10 @@
 ### @@@ ESTE ARCHIVO ASUME QUE TU SCHEMA ES EL MISMO QUE ESTÁ EN README.MD @@@
 
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from dotenv import load_dotenv
 import os
-from datetime import datetime, timedelta
 
 load_dotenv()
 DB_PATH = os.getenv("DB_PATH")
@@ -34,43 +33,117 @@ def set_daily_count(instructor_id: int, count: int, fecha: str = None):
         else:
             cursor.execute("INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)", (instructor_id, fecha, count))
 
-def oral_pass(user_id: int, instructor_id: int, fecha):
-    if already_sat_this_week(user_id, fecha):
-        raise ValueError("No se puede aprobar: el usuario ya rindio en estas oposiciones.")
-
+def oral_pass(user_id: int, instructor_id: int, fecha: str = None):
+    fecha = fecha or str(date.today())
     with get_db() as conn:
         cursor = conn.cursor()
-        currentweekid = (row := cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()) and row[0]
-        if currentweekid is None:
-            raise ValueError("No hay semana actual definida en weeks")
-        cursor.execute(
-            "INSERT INTO submissions (user_id, instructor_id, date, week_id) VALUES (?, ?, ?, ?)",
-            (user_id, instructor_id, fecha, currentweekid)
-        )
+        try:
+            # ---------------------------
+            # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
+            # ---------------------------
+            if already_sat_this_week(user_id, fecha):
+                raise ValueError("No se puede aprobar: el usuario ya rindió en estas oposiciones.")
 
-        submission_id = cursor.lastrowid
+            row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
+            currentweekid = row[0] if row else None
+            if currentweekid is None:
+                raise ValueError("No hay semana actual definida en weeks")
 
-        cursor.execute(
-            "INSERT INTO passed (submission_id) VALUES (?)", (submission_id,)
-        )
+            # ---------------------------
+            # 2️⃣ Insertar submission y passed
+            # ---------------------------
+            cursor.execute(
+                "INSERT INTO submissions (user_id, instructor_id, date, week_id) VALUES (?, ?, ?, ?)",
+                (user_id, instructor_id, fecha, currentweekid)
+            )
+            submission_id = cursor.lastrowid
+            cursor.execute(
+                "INSERT INTO passed (submission_id) VALUES (?)",
+                (submission_id,)
+            )
 
-def oral_fail(user_id: int, instructor_id: int, fecha, note: str = None):
-    if already_sat_this_week(user_id, fecha):
-        raise ValueError("No se puede desaprobar: el usuario ya rindió en estas oposiciones.")
-    
-    # Registrar la desaprobación
+            # ---------------------------
+            # 3️⃣ Actualizar daily count
+            # ---------------------------
+            cursor.execute(
+                "SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?",
+                (instructor_id, fecha)
+            )
+            result = cursor.fetchone()
+            nueva_cantidad = (result[0] if result else 0) + 1
+
+            if result:
+                cursor.execute(
+                    "UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?",
+                    (nueva_cantidad, instructor_id, fecha)
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)",
+                    (instructor_id, fecha, nueva_cantidad)
+                )
+
+            conn.commit()  # todo salió bien, confirmamos cambios
+
+        except Exception as e:
+            conn.rollback()  # falla algo, se deshace todo
+            raise e
+
+def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = None):
+    fecha = fecha or str(date.today())
     with get_db() as conn:
         cursor = conn.cursor()
-        currentweekid = (row := cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()) and row[0]
-        cursor.execute(
-            "INSERT INTO submissions (user_id, instructor_id, date, week_id) VALUES (?, ?, ?, ?)",
-            (user_id, instructor_id, fecha, currentweekid)
-        )
+        try:
+            # ---------------------------
+            # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
+            # ---------------------------
+            if already_sat_this_week(user_id, fecha):
+                raise ValueError("No se puede desaprobar: el usuario ya rindió en estas oposiciones.")
 
-        submission_id = cursor.lastrowid
+            row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
+            currentweekid = row[0] if row else None
+            if currentweekid is None:
+                raise ValueError("No hay semana actual definida en weeks")
 
-        cursor.execute("INSERT INTO failed (submission_id, note) VALUES (?, ?)", (submission_id, note))
+            # ---------------------------
+            # 2️⃣ Insertar submission y failed
+            # ---------------------------
+            cursor.execute(
+                "INSERT INTO submissions (user_id, instructor_id, date, week_id) VALUES (?, ?, ?, ?)",
+                (user_id, instructor_id, fecha, currentweekid)
+            )
+            submission_id = cursor.lastrowid
+            cursor.execute(
+                "INSERT INTO failed (submission_id, note) VALUES (?, ?)",
+                (submission_id, note)
+            )
 
+            # ---------------------------
+            # 3️⃣ Actualizar daily count
+            # ---------------------------
+            cursor.execute(
+                "SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?",
+                (instructor_id, fecha)
+            )
+            result = cursor.fetchone()
+            nueva_cantidad = (result[0] if result else 0) + 1
+
+            if result:
+                cursor.execute(
+                    "UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?",
+                    (nueva_cantidad, instructor_id, fecha)
+                )
+            else:
+                cursor.execute(
+                    "INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)",
+                    (instructor_id, fecha, nueva_cantidad)
+                )
+
+            conn.commit()  # todo salió bien, confirmamos cambios
+
+        except Exception as e:
+            conn.rollback()  # falla algo, se deshace todo
+            raise e
 def get_week_by_date(fecha):
     with get_db() as conn:
         cursor = conn.cursor()

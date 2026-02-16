@@ -53,16 +53,16 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
     async def on_submit(self, interaction: discord.Interaction):
         try:
             # Validación de entrada
-            nueva_cantidad = int(self.children[0].value)
-            if nueva_cantidad < 0:
+            daily_count = int(self.children[0].value)
+            if daily_count < 0:
                 raise ValueError("La cantidad no puede ser negativa.")
 
             # Guardo en la base de datos
-            set_daily_count(self.user.id, nueva_cantidad, self.date_str)
+            set_daily_count(self.user.id, daily_count, self.date_str)
 
             # Notificación privada
             await interaction.response.send_message(
-                f"✅ Cantidad de orales corregidos por {self.user.mention} el {self.date_str} actualizada a {nueva_cantidad}.",
+                f"✅ Cantidad de orales corregidos por {self.user.mention} el {self.date_str} actualizada a {daily_count}.",
                 ephemeral=True
             )
 
@@ -75,7 +75,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 )
                 log_embed.add_field(name="Usuario", value=self.user.mention, inline=True)
                 log_embed.add_field(name="Fecha", value=self.date_str, inline=True)
-                log_embed.add_field(name="Nueva cantidad", value=str(nueva_cantidad), inline=True)
+                log_embed.add_field(name="Nueva cantidad", value=str(daily_count), inline=True)
                 log_embed.set_footer(text=f"Editado por {interaction.user}", icon_url=interaction.user.display_avatar.url)
                 await cmd_channel.send(embed=log_embed)
 
@@ -265,31 +265,25 @@ def get_aprobar_oral_command() -> app_commands.Command:
         fecha = str(datetime.now(argentina_tz).date())
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
         passed_channel = discord.utils.get(interaction.guild.text_channels, id=PASSED_CHANNEL_ID)
-        aprobado = False
 
         try:
             oral_pass(uid, instructor_id, fecha)
-            aprobado = True
             # Contar y actualizar la cantidad de orales corregidos por el instructor ese día
-            cantidad_actual = get_daily_count(instructor_id, str(fecha))
-            nueva_cantidad = cantidad_actual + 1
-            set_daily_count(instructor_id, nueva_cantidad, str(fecha))
+            daily_count = get_daily_count(instructor_id, str(fecha))
 
-            # Actualizar o enviar mensaje de cantidad de orales corregidos en el canal de logs
+            # Enviar el corregido al canal de logs
             if log_channel:
-                actualizado = False
-                async for msg in log_channel.history(limit=100):
-                    if (
-                        msg.author == interaction.client.user and
-                        f"Orales corregidos de <@{instructor_id}>" in msg.content and
-                        # FIX: fecha ya es date, no llamar .date()
-                        msg.created_at.astimezone(argentina_tz).date() == fecha
-                    ):
-                        await msg.edit(content=f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
-                        actualizado = True
-                        break
-                if not actualizado:
-                    await log_channel.send(f"Orales corregidos de <@{instructor_id}>: {nueva_cantidad}")
+                embed = discord.Embed(
+                    title="Examen oral",
+                    description=f"**{interaction.user.mention}** tomó el examen oral a <@{user_id}>",
+                    color=discord.Color.green()
+                )
+
+                # Opcional: agregar campos
+                embed.add_field(name="", value=f"Ya lleva **{daily_count} orales** corregidos hoy", inline=False)
+                embed.add_field(name="", value=f"❌ Usuario desaprobado", inline=False)
+                embed.add_field(name="Discord ID", value=f"<@{user_id}>", inline=False)
+                await log_channel.send(embed=embed)
 
             if passed_channel:
                 await passed_channel.send(
@@ -307,6 +301,8 @@ def get_aprobar_oral_command() -> app_commands.Command:
                     f"`❌` El usuario <@{uid}> ya está registrado como aprobado.",
                     ephemeral=True
                 )
+            elif "No se puede aprobar:" in str(e):
+                await interaction.folowup.send(f"`❌` El usuario <@{uid}> ya está registrado como aprobado.", ephemeral=True)
             else:
                 await interaction.followup.send(
                     f"`❌` Error al registrar el aprobado: {e}",
@@ -328,7 +324,6 @@ def get_desaprobar_oral_command() -> app_commands.Command:
     @app_commands.describe(user_id="Discord ID del usuario desaprobado", note="Motivo o nota (obligatorio)")
     async def desaprobar_oral_cmd(interaction: discord.Interaction, user_id: str, note: str):
         await interaction.response.defer(ephemeral=True)
-        print("[DEBUG] Comando /desaprobar_oral ejecutado")
 
         # Validar formato de ID
         try:
@@ -342,59 +337,37 @@ def get_desaprobar_oral_command() -> app_commands.Command:
             await interaction.followup.send("`❌` Debes ingresar un motivo o nota para el desaprobado.", ephemeral=True)
             return
 
-        # Evitar desaprobar a un usuario ya aprobado
-        if ya_aprobado(uid):
-            await interaction.followup.send(
-                f"`❌` <@{uid}> ya está aprobado y no puede ser desaprobado.",
-                ephemeral=True
-            )
-            print("[DEBUG] Usuario ya aprobado, operación cancelada")
-            return
-
         instructor_id = interaction.user.id
         fecha = datetime.now(argentina_tz).date()
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
         failed_channel = discord.utils.get(interaction.guild.text_channels, id=FAILED_CHANNEL_ID)
 
-        # Verificar si ya desaprobó en esta oposición
-        if ya_desaprobo_esta_oposicion(uid, fecha):
-            await interaction.followup.send(
-                f"`❌` <@{uid}> ya desaprobó en estas oposiciones ({fecha}). Debe esperar a las próximas.",
-                ephemeral=True
-            )
-            return
-
         try:
-            # Registrar desaprobación y sumar 1 oral corregido (solo una vez, en la función de db)
-            print(f"[DEBUG] Registrando desaprobación: uid={uid}, instructor={instructor_id}, fecha={fecha}, nota='{note}'")
             oral_fail(uid, instructor_id, fecha, note)
 
-            # Obtener la cantidad actualizada (NO volver a sumar aquí)
-            cantidad_actual = get_daily_count(instructor_id, str(fecha))
+            # Obtener la cantidad actualizada
+            daily_count = get_daily_count(instructor_id, str(fecha))
 
-            # Actualizar o enviar mensaje en canal de logs
+            # Enviar el corregido al canal de logs
             if log_channel:
-                actualizado = False
-                async for msg in log_channel.history(limit=100):
-                    if (
-                        msg.author == interaction.client.user and
-                        f"Orales corregidos de <@{instructor_id}>" in msg.content and
-                        msg.created_at.astimezone(argentina_tz).date() == fecha
-                    ):
-                        await msg.edit(content=f"Orales corregidos de <@{instructor_id}>: {cantidad_actual}")
-                        actualizado = True
-                        print("[DEBUG] Mensaje de log actualizado")
-                        break
-                if not actualizado:
-                    await log_channel.send(f"Orales corregidos de <@{instructor_id}>: {cantidad_actual}")
-                    print("[DEBUG] Mensaje de log enviado nuevo")
+                embed = discord.Embed(
+                    title="Examen oral",
+                    description=f"{interaction.user} tomó el examen oral a <@{user_id}>",
+                    color=discord.Color.green()
+                )
+
+                # Opcional: agregar campos
+                embed.add_field(name="", value=f"Ya lleva {daily_count} orales corregidos hoy", inline=True)
+                embed.add_field(name="", value=f"❌ Usuario desaprobado", inline=True)
+                embed.add_field(name="Nota", value=f"{note}", inline=True)
+                embed.add_field(name="Discord ID", value=f"<@{user_id}>", inline=True)
+                log_channel.send(emed=embed)                
 
             # Notificar en canal de desaprobados
             if failed_channel:
                 await failed_channel.send(
                     f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {fecha}.\n`Motivo:` {note}"
                 )
-                print("[DEBUG] Mensaje enviado a canal de desaprobados")
 
             # Confirmar al ejecutor
             await interaction.followup.send(
@@ -403,11 +376,13 @@ def get_desaprobar_oral_command() -> app_commands.Command:
             )
 
         except Exception as e:
-            print(f"[ERROR] {e}")
-            await interaction.followup.send(
-                f"`❌` Error al registrar el desaprobado: {e}",
-                ephemeral=True
-            )
+            if "No se puede aprobar:" in str(e) or "Duplicate Entry" in str(e) or "PRIMARY" in str(e):
+                await interaction.folowup.send(f"`❌` El usuario <@{uid}> ya está registrado como aprobado.", ephemeral=True)
+            else:
+                await interaction.followup.send(
+                    f"`❌` Error al registrar el desaprobado: {e}",
+                    ephemeral=True
+                )
 
     return desaprobar_oral_cmd
 
