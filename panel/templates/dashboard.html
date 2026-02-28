@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
+        user.username }}</span></h1>
+
+<div class="section-header">
+    <h3>Orales corregidos hoy por todos los instructores:</h3>
+    <span class="count-badge">{{ rows|length }}</span>
+</div>
+
+<div class="submissions-card">
+    {% if rows %}
+    {% for row in rows %}
+    <div class="submission-row">
+        <span class="row-index">{{ loop.index }}</span>
+
+        <!-- pfp del alumno, a la izquierda del username -->
+        {% if row["user_avatar"] %}
+        <img src="{{ row['user_avatar'] }}" alt="{{ row['user_name'] }}" class="row-avatar">
+        {% else %}
+        <div class="row-avatar row-avatar--placeholder"></div>
+        {% endif %}
+
+        <!-- 2 líneas: alumno arriba, instructor abajo -->
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-username">@{{ row["user_name"] }}</span>
+                <span class="row-userid">{{ row["user_id"] }}</span>
+            </div>
+            <div class="row-line row-line--secondary">
+                <span class="row-label">por</span>
+                <span class="row-instructorname">@{{ row["instructor_name"] }}</span>
+                <span class="row-userid">{{ row["instructor_id"] }}</span>
+            </div>
+        </div>
+
+        <div class="row-actions">
+            <span class="row-time">{{ row["datetime"] }}</span>
+            <form action="/user" method="GET">
+                <input name="user" value="{{ row['user_id'] }}" type="hidden">
+                <button type="submit" class="btn-row">Ver alumno</button>
+            </form>
+            {% if admin %}
+            <form action="/instructor" method="GET">
+                <input name="instructor" value="{{ row['instructor_id'] }}" type="hidden">
+                <button type="submit" class="btn-row">Ver instructor</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state">No hay orales registrados para hoy.</div>
+    {% endif %}
+</div>
+
+{% endblock %}

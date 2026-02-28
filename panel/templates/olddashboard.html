@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
+        user.username }}</span></h1>
+<p>ID: {{ user.id }}</p>
+
+<div class="section-header">
+    <h3>Tus orales corregidos hoy</h3>
+    <span class="count-badge">{{ rows|length }}</span>
+</div>
+
+<div class="submissions-card">
+    {% if rows %}
+    {% for row in rows %}
+    <div class="submission-row">
+        <span class="row-index">{{ loop.index }}</span>
+        <div class="row-info">
+            <span class="row-username">@{{ row["username"] }}</span>
+            <span class="row-userid">{{ row["user_id"] }}</span>
+            <span class="row-time">{{ row["datetime"] }}</span>
+        </div>
+        <form action="/user" method="GET"><input name="user" value="{{ row['user_id']}}" type="hidden"><button type="submit">Ver usuario</button></form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state">No hay orales registrados para hoy.</div>
+    {% endif %}
+</div>
+
+{% endblock %}

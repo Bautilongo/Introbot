@@ -3,6 +3,15 @@ from discord import app_commands, Interaction, ButtonStyle
 from discord.ui import Button, View
 import discord
 from datetime import datetime, timezone
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+GUILD_ID = int(os.getenv("GUILD_ID"))
+INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID"))
+
+from ..db import register_instructor, unregister_instructor
+
 
 # === Devuelvo los comandos utilitarios del bot: edit, send, clear, ping ===
 def get_util_commands(client: discord.Client):
@@ -34,7 +43,7 @@ def get_util_commands(client: discord.Client):
     # Muestra latencia de WebSocket y de respuesta del API
     # ============================
     @app_commands.command(name="ping", description="Muestra la latencia del bot")
-    @app_commands.checks.has_permissions(administrator=True)  # Solo administradores pueden usarlo
+    @app_commands.checks.has_permissions(kick_members=True)  # Solo administradores pueden usarlo
     async def ping(interaction: Interaction):
         await interaction.response.defer(thinking=True, ephemeral=True)
 
@@ -57,5 +66,49 @@ def get_util_commands(client: discord.Client):
 
         await message.edit(content=None, embed=embed)
 
+    @app_commands.command(name="register_instructor", description="Te permite registrar un nuevo instructor")
+    @app_commands.checks.has_permissions(ban_members=True)
+    @app_commands.describe(member="Discord ID del instructor a registrar", minimum="Mínimo semanal que tendrá")
+    async def register(interaction: Interaction, member: discord.Member, minimum: int):
+        await interaction.response.defer(thinking=True, ephemeral=True)
+        if not member:
+            await interaction.followup.send("`❌` Debes seleccionar un usuario válido.")
+            return
+
+        role = discord.utils.get(interaction.guild.roles, id=INSTRUCTOR_ROLE_ID)
+        exists = None
+        try:
+            exists = register_instructor(member.id, minimum, member.name)
+        except ValueError as e:
+            await interaction.followup.send(f"`❌` No se pudo registrar: {e}")
+            return
+
+        try:
+            await member.add_roles(role)
+        except Exception as e:
+            # Si falla agregar rol, borramos de la DB para no quedar inconsistente
+            unregister_instructor(member.id)
+            await interaction.followup.send(f"`❌` Error al asignar el rol: {e}")
+            return
+        if exists == 1: # 0 = no existía, 1 = ya existía pero se updateó
+            await interaction.followup.send("`✅` Instructor actualizado correctamente.")
+        else:
+            await interaction.followup.send("`✅` Instructor registrado correctamente.")
+
+    @app_commands.command(name="unregister_instructor", description="Te permite eliminar un instructor")
+    @app_commands.checks.has_permissions(ban_members=True)
+    @app_commands.describe(member="Discord ID del instructor a eliminar")
+    async def unregister(interaction: Interaction, member: discord.Member):
+        await interaction.response.defer()
+        exists = None
+        try: 
+            exists = unregister_instructor(member.id)
+        except Exception as e:
+            await interaction.followup.send(f"`❌` No se pudo eliminar: {e}", ephemeral=True)
+        if exists == 1:
+            await interaction.followup.send(f"`✅` Instructor eliminado correctamente", ephemeral=True)
+        else:
+            await interaction.followup.send(f"`❌` {member.mention} no es un instructor", ephemeral=True)
+
     # Devuelvo todos los comandos de este módulo
-    return [clear, ping]
+    return [clear, ping, register, unregister]

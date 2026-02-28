@@ -5,11 +5,11 @@ import discord
 import sys
 from dotenv import load_dotenv
 import requests
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, date, time
+from zoneinfo import ZoneInfo
 from typing import Optional
 from discord import app_commands
 from discord.ext import tasks
-
 # === cargar las variables de entorno ===
 # si alguna es falsy, se termina el script
 
@@ -31,8 +31,8 @@ if missing:
     sys.exit(1)
 
 # === Módulos del proyecto ===
-from bot.db import get_daily_count, set_daily_count  # funciones para manejar la base de datos sqlite3
-from bot.commands.orales import get_orales_command, get_aprobar_oral_command, get_desaprobar_oral_command, get_opos_command  # incluye el /orales, /sync y /aprobar_oral
+from bot import db  # funciones para manejar la base de datos sqlite3
+from bot.commands.orales import get_orales_commands, IntroClaimView
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
@@ -62,12 +62,11 @@ class MyClient(discord.Client):
         self.tree = app_commands.CommandTree(self)  # árbol de comandos slash
 
     async def setup_hook(self):
-        # Registro comandos y listeners
 
-        # Comando de orales (individual)
-        self.tree.add_command(get_orales_command(), guild=GUILD)
+        # Registrar comandos
+        for cmd in get_orales_commands():
+            self.tree.add_command(cmd, guild=GUILD)
 
-        # Modularizados: intro, steam, util
         for cmd in get_intro_commands(self):
             self.tree.add_command(cmd, guild=GUILD)
 
@@ -77,14 +76,21 @@ class MyClient(discord.Client):
         for cmd in get_util_commands(self):
             self.tree.add_command(cmd, guild=GUILD)
 
-        # Comando para aprobar oral
-        self.tree.add_command(get_aprobar_oral_command(), guild=GUILD)
-        self.tree.add_command(get_desaprobar_oral_command(), guild=GUILD)
-        self.tree.add_command(get_opos_command(), guild=GUILD)
+        # Reconstruir panel persistente
+        week = db.get_current_week()
 
-        # Sincronizo comandos con Discord
+        if week:
+            start_date = date.fromisoformat(week["date_start"])
+            end_date = date.fromisoformat(week["date_end"])
+            message_id = week["message_id"]
+
+
+            view = IntroClaimView(start_date, end_date)
+            self.add_view(view, message_id=message_id)
+
+        # Sincronizar slash commands
         await self.tree.sync(guild=GUILD)
-
+        
 # === Instancia del bot ===
 client = MyClient(intents=intents)
 
@@ -94,6 +100,7 @@ client = MyClient(intents=intents)
 async def on_ready():
     print(f"✅ Bot conectado como {client.user}")
     heartbeat_check.start()  # arrancar el loop del heartbeat
+    update_users_db.start()
 
 # === Heartbeat loop ===
 # Envia 💗 cada 5 minutos en un canal para que no timeoutee la API de discord
@@ -111,6 +118,42 @@ async def heartbeat_check():
     except Exception as e:
         print(f"Error en heartbeat: {e}")
 
+
+@tasks.loop(minutes=180)
+async def update_users_db():
+    db_users = db.get_users()   # usuarios existentes en DB
+    updated_users = []          # lista nueva
+
+    for u in db_users:
+        uid = u["id"]
+
+        user = client.get_user(uid)
+
+        if user is None:
+            try:
+                user = await client.fetch_user(uid)
+            except:
+                continue 
+
+        updated_users.append({
+            "id": user.id,
+            "username": user.name,
+            "avatar": user.display_avatar.url
+        })
+
+    db.update_users(updated_users)
+    db.update_instructors()
+
 # === Inicio del bot ===
 # Usa la variable de entorno que se guardó en la variable TOKEN
 client.run(TOKEN)
+
+
+# users = []
+
+# for member in guild.members:
+#     users.append({
+#         "id": member.id,
+#         "username": member.name,
+#         "avatar": member.display_avatar.url
+#     })

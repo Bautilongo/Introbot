@@ -1,0 +1,342 @@
+from flask import Flask, redirect, request, abort, session, url_for, render_template, jsonify
+import requests
+import dotenv
+import os
+import sys
+from datetime import datetime, date, timedelta
+from zoneinfo import ZoneInfo
+from functools import wraps
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../bot")))
+import db
+
+
+dotenv.load_dotenv()
+
+CLIENT_ID = os.getenv("CLIENT_ID")
+CLIENT_SECRET = os.getenv("CLIENT_SECRET")
+REDIRECT_URI = os.getenv("REDIRECT_URI")
+OAUTH_SCOPE = "email identify guilds"
+DISCORD_BOT_TOKEN=os.getenv("TOKEN")
+GUILD_ID=os.getenv("GUILD_ID")
+
+KICK_MEMBERS = 0x2
+BAN_MEMBERS = 0x4
+
+argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
+
+app = Flask(__name__)
+app.secret_key = os.urandom(24)
+
+# Configuración de sesión
+from flask_session import Session
+app.config["SESSION_PERMANENT"] = False
+app.config["SESSION_TYPE"] = "filesystem"
+Session(app)
+
+def login_required_API(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not session.get("user"):
+            abort(401)
+        return f(*args, **kwargs)
+    return decorated
+
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not session.get("user"):
+            # Guardar la URL solicitada
+            session["next"] = request.full_path
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return decorated
+
+@app.route("/")
+def index():
+    user = session.get("user")
+    return render_template("index.html", user=user)
+
+@app.route("/login")
+def login():
+    discord_oauth_url = (
+        f"https://discord.com/api/oauth2/authorize?client_id={CLIENT_ID}"
+        f"&redirect_uri={REDIRECT_URI}&response_type=code&scope={OAUTH_SCOPE}"
+    )
+    return redirect(discord_oauth_url)
+
+
+@app.route("/callback")
+def callback():
+    code = request.args.get("code")
+    if not code:
+        return "No se recibió el código", 400
+
+    # Intercambiar código por token
+    data = {
+        "client_id": CLIENT_ID,
+        "client_secret": CLIENT_SECRET,
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": REDIRECT_URI,
+        "scope": OAUTH_SCOPE
+    }
+
+    headers = {"Content-Type": "application/x-www-form-urlencoded"}
+    r = requests.post("https://discord.com/api/oauth2/token", data=data, headers=headers)
+    r.raise_for_status()
+    token_json = r.json()
+    access_token = token_json["access_token"]
+
+    # Obtener información del usuario
+    user_req = requests.get(
+        "https://discord.com/api/users/@me",
+        headers={"Authorization": f"Bearer {access_token}"}
+    )
+    user_req.raise_for_status()
+    session["user"] = user_req.json()
+    session["access_token"] = access_token
+
+    # Redirigir a la URL que pidió originalmente
+    next_url = session.pop("next", None)  # pop borra la clave de la sesión
+    if next_url:
+        return redirect(next_url)
+    return redirect(url_for("dashboard"))
+
+@app.route("/dashboard", methods=["GET", "POST"])
+@login_required
+def dashboard():
+    user = session.get("user")
+    token = session.get("access_token")
+    admin = False
+    perms = get_guild_permissions(token)
+
+    if perms is not None:
+        if has_permission(perms, BAN_MEMBERS):
+            admin = True
+        elif not has_permission(perms, KICK_MEMBERS):
+            return render_template("index.html", user=user)
+        
+    date = request.form.get("date")
+    today = False
+
+    if not date:
+        date = datetime.now(argentina_tz).date()
+        today = True
+    elif date == datetime.now(argentina_tz).date():
+        today = True
+
+    submissions = get_dashboardsubmissons(date)
+    return render_template("dashboard.html", user=user, rows=submissions, admin=admin, date=date, today=today) # TODO falta todo 
+
+@app.route("/instructor/<int:instructor_id>", methods=["GET", "POST"])
+@login_required
+def instructor(instructor_id):
+    user = session.get("user")
+    token = session.get("access_token")
+    user_id = user["id"]
+    instructor = get_userinfo(instructor_id)
+    perms = get_guild_permissions(token)
+    kickmembers = has_permission(perms, KICK_MEMBERS)
+    banmembers = has_permission(perms, BAN_MEMBERS)
+
+    if not kickmembers:
+        return redirect(url_for("index"))
+    
+    elif not banmembers and instructor_id != user_id:
+        return redirect(url_for("instructor", instructor_id=user_id))
+    
+
+    date_str = request.form.get("date")
+    try:
+        date = datetime.fromisoformat(date_str).date()
+    except (ValueError, TypeError, AttributeError):
+        date = datetime.now(argentina_tz).date()
+
+    today = False
+
+    date_yesterday = date - timedelta(days=1)
+    date_tomorrow = date + timedelta(days=1)
+
+    if date == datetime.now(argentina_tz).date():
+        today = True
+        date_tomorrow = None
+
+    submissions = get_submissions(instructor_id, date)
+    return render_template("instructor.html", user=user, rows=submissions, instructor=instructor, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
+
+@app.route("/instructor")
+@login_required
+def selfinstructor():
+    user_id = session["user"]["id"]
+    return redirect(url_for("instructor", instructor_id=user_id))    
+
+@app.route("/user")
+@login_required
+def user():
+    token = session.get("access_token")
+    admin = False
+    perms = get_guild_permissions(token)
+    if perms is not None:
+        if has_permission(perms, BAN_MEMBERS):
+            admin = True
+    user = session.get("user")
+    target_id = request.args.get("user")
+    target = get_userinfo(target_id)
+    rows = get_usersubmissions(target_id)
+    return render_template("user.html", user=user, target=target, rows=rows, admin=admin, perms=True)
+
+@app.route("/logout")
+def logout():
+    session.pop("user", None)
+    return redirect(url_for("index"))
+
+@app.route("/db")
+@login_required
+def database():
+    user_id = session["user"]["id"]  # usar ID del usuario logueado
+    with db.get_db() as conn:
+        cursor = conn.execute("SELECT * FROM instructors WHERE id = ?", (user_id,))
+        rows = cursor.fetchall()
+        return jsonify([dict(row) for row in rows])
+
+def get_guild_permissions(access_token):
+    url = "https://discord.com/api/users/@me/guilds"
+    headers = {"Authorization": f"Bearer {access_token}"}
+    r = requests.get(url, headers=headers)
+    guilds = r.json()
+    for guild in guilds:
+        if guild["id"] == GUILD_ID:
+            return int(guild["permissions"])
+
+def has_permission(perms, permission_flag):
+    return (perms & permission_flag) == permission_flag
+
+def get_submissions(user_id, date):
+    with db.get_db() as conn:
+        cursor = conn.execute(
+            """
+            SELECT
+            s.user_id,
+            u.username,
+            u.avatar,
+            s.datetime,
+            CASE
+                WHEN p.submission_id IS NOT NULL THEN 'passed'
+                WHEN f.submission_id IS NOT NULL THEN 'failed'
+                ELSE 'unknown'
+            END AS status,
+            f.note
+        FROM submissions s
+        LEFT JOIN users u ON s.user_id = u.id
+        LEFT JOIN passed p ON s.id = p.submission_id
+        LEFT JOIN failed f ON s.id = f.submission_id
+        WHERE s.instructor_id = ?
+        AND s.datetime >= ?
+        AND s.datetime < ?
+        ORDER BY s.datetime DESC;
+        """, (user_id, date.isoformat(), (date + timedelta(days=1)).isoformat())
+        )
+        submissions = cursor.fetchall()
+
+        submissions = [dict(row) for row in submissions]
+
+        for submission in submissions:
+            submission["datetime"] = datetime.fromisoformat(
+                submission["datetime"]
+            ).strftime("%H:%M")
+
+        return submissions
+
+def get_userinfo(user_id):
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, avatar
+            FROM users
+            WHERE id = ?
+            """, (user_id,)
+        )
+        user = cursor.fetchone()
+        return user
+    
+def get_usersubmissions(user_id):
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+        """        
+        SELECT 
+            s.*,
+            i.username AS instructor_name,
+            CASE
+                WHEN p.submission_id IS NOT NULL THEN 'passed'
+                WHEN f.submission_id IS NOT NULL THEN 'failed'
+                ELSE 'unknown'
+            END AS status,
+            f.note
+        FROM submissions s
+        LEFT JOIN instructors i
+            ON s.instructor_id = i.id
+        LEFT JOIN passed p
+            ON s.id = p.submission_id
+        LEFT JOIN failed f
+            ON s.id = f.submission_id
+        WHERE s.user_id = ?
+        ORDER BY s.datetime DESC;
+        """, (user_id,)
+        )
+        submissions = cursor.fetchall()
+        submissions = [dict(row) for row in submissions]
+
+        for submission in submissions:
+            submission["datetime"] = datetime.fromisoformat(
+                submission["datetime"]
+            ).strftime("%d/%m/%Y")
+        print(str(submissions))
+        return submissions
+    
+def get_dashboardsubmissons(date: date):
+    with db.get_db() as conn:
+        strf = None
+        if date == datetime.now(argentina_tz).date(): # Quiero que si se está consultando sobre hoy, se devuelva solo la hora
+            strf = "%H:%M"
+        else:
+            strf = "%d/%m/%Y"
+        cursor = conn.cursor()
+        cursor.execute(
+        """        
+        SELECT 
+            s.*,
+            i.username AS instructor_name,
+            i.id AS instructor_id,
+            u.username AS user_name,
+            u.avatar AS user_avatar,
+            CASE
+                WHEN p.submission_id IS NOT NULL THEN 'passed'
+                WHEN f.submission_id IS NOT NULL THEN 'failed'
+                ELSE 'unknown'
+            END AS status,
+            f.note
+        FROM submissions s
+        LEFT JOIN instructors i
+            ON s.instructor_id = i.id
+        LEFT JOIN users u
+            ON s.user_id = u.id
+        LEFT JOIN passed p
+            ON s.id = p.submission_id
+        LEFT JOIN failed f
+            ON s.id = f.submission_id
+        WHERE s.datetime >= ?
+        AND s.datetime < ?
+        ORDER BY datetime DESC;
+        """, (date.isoformat(), (date + timedelta(days=1)).isoformat())
+        )
+        submissions = cursor.fetchall()
+
+        submissions = [dict(row) for row in submissions]
+        for submission in submissions:
+            submission["datetime"] = datetime.fromisoformat(
+                submission["datetime"]
+            ).strftime(strf)
+        return submissions
