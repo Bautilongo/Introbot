@@ -13,9 +13,10 @@ load_dotenv()
 PASSED_CHANNEL_ID = int(os.getenv("PASSED_CHANNEL_ID"))
 FAILED_CHANNEL_ID = int(os.getenv("FAILED_CHANNEL_ID"))
 REGISTER_CHANNEL_ID = int(os.getenv("REGISTER_CHANNEL_ID"))
+INTRO_PANEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
 
 # === Funciones de base de datos ===
-from ..db import get_daily_count, set_daily_count, oral_pass, oral_fail, already_sat_this_week, already_sat_this_week_set, set_current_week
+from .. import db
 
 # === Configuración de zona horaria (Argentina) ===
 argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
@@ -58,7 +59,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 raise ValueError("La cantidad no puede ser negativa.")
 
             # Guardo en la base de datos
-            set_daily_count(self.user.id, daily_count, self.date_str)
+            db.set_daily_count(self.user.id, daily_count, self.date_str)
 
             # Notificación privada
             await interaction.response.send_message(
@@ -67,7 +68,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
             )
 
             # Log público en canal de log
-            cmd_channel = discord.utils.get(interaction.guild.text_channels, id=1329621441142067301)
+            cmd_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
             if cmd_channel:
                 log_embed = discord.Embed(
                     title="📝 Edición manual de orales",
@@ -85,7 +86,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 miembros_permisos = self.parent_view.miembros_permisos
                 data_dia = {}
                 for miembro in miembros_permisos:
-                    count = get_daily_count(miembro.id, self.date_str)
+                    count = db.db.get_daily_count(miembro.id, self.date_str)
                     if count > 0:
                         data_dia[str(miembro.id)] = count
                 embed = build_orales_embed(self.date_str, data_dia, interaction, edit_mode=True)
@@ -98,7 +99,127 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
             await interaction.response.send_message(f"`❌` Error al guardar los cambios: {e}", ephemeral=True)
 
 # ================================
-# Slash command: /orales
+# Componente: View para claimear las intros mediante botones
+# ================================
+class IntroClaimView(discord.ui.View):
+    def __init__(self, start_date, end_date):
+        super().__init__(timeout=None)
+        self.occupied_days = db.get_occupied_days()
+        self.start = start_date
+        self.end = end_date
+        occupied_days_dates = []
+        for day in self.occupied_days:
+            occupied_days_dates.append(day["date"])
+        current_date = start_date
+
+        while current_date <= end_date:
+            button = discord.ui.Button(
+                label=current_date.strftime("%d/%m/%Y"),
+                style=discord.ButtonStyle.success,
+                custom_id=f"claim_{current_date.isoformat()}"
+                )
+
+            if current_date.isoformat() in occupied_days_dates:
+                current_day = next(
+                    (day for day in self.occupied_days if day["date"] == current_date.isoformat()),
+                    None
+                )
+                button.callback = self.make_unactive_callback(current_date, current_day["instructor_id"], current_day["id"])
+                button.style=discord.ButtonStyle.secondary
+            else:
+                button.callback = self.make_active_callback(current_date)
+            self.add_item(button)
+            current_date += timedelta(days=1)
+
+    def make_active_callback(self, date_value):
+        async def callback(interaction: discord.Interaction):
+
+            class ClaimModal(Modal, title=f"Reclamar día {date_value}"):
+                hora_input = discord.ui.TextInput(
+                    custom_id="hora input",
+                    style=discord.TextStyle.short,
+                    label="Hora (formato HH:MM)",
+                    placeholder="ej: 20:00, formato reloj de 24hs",
+                    min_length=4,
+                    max_length=5,
+                    required=True
+                )
+                
+                async def on_submit(modal_self, modal_interaction: discord.Interaction):
+                    await modal_interaction.response.defer()
+                    hour = modal_self.hora_input.value.strip()
+
+                    instructor_id = interaction.user.id
+                    claim_id = db.day_claim(instructor_id, hour, date_value)
+                    if not claim_id:
+                        await modal_interaction.followup.send(
+                            f"`❌` Lo siento, alguien más ya reclamó {date_value}", ephemeral=True
+                        )
+                        return
+
+                    for item in self.children:
+                        if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
+                            item.style = discord.ButtonStyle.secondary
+                            item.callback = self.make_unactive_callback(date_value, instructor_id, claim_id)
+                    
+
+                    await modal_interaction.message.edit(embed=build_intros_embed(self.start, self.end), view=self)
+                    await modal_interaction.followup.send(
+                        f"`✅` Reclamaste el día {date_value} a las {hour}",
+                        ephemeral=True
+                    )
+            await interaction.response.send_modal(ClaimModal())
+
+        return callback
+    
+    def make_unactive_callback(self, date_value, instructor_id, claim_id):
+        async def callback(interaction: discord.Interaction):
+            if interaction.user.id != instructor_id:
+                await interaction.response.send_message(f"`❌` Este día ya fue reclamado por <@{instructor_id}>",ephemeral=True) 
+            else:
+                db.day_unclaim(claim_id)
+                for item in self.children:
+                    if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
+                        item.style = discord.ButtonStyle.success
+                        item.callback = self.make_active_callback(date_value)
+                await interaction.response.edit_message(view=self)
+                await interaction.followup.send(f'`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}', ephemeral=True)
+        return callback
+
+def build_intros_embed(start_date, end_date):
+    embed = discord.Embed(
+        title="`📢` Reclamo de días de introducción de oposiciones",
+        description="**Ayudantes**: elijan un día y hora para dar la introducción durante las oposiciones.\nHaz clic en el botón del día para reclamarlo. Si ya reclamaste, puedes cancelar.",
+        color=discord.Color.blue()
+    )
+
+    occupied_days = db.get_occupied_days()
+    occupied_days_dict = {day["date"]: day for day in occupied_days}  # para acceso rápido por fecha
+
+    current_date = start_date
+    while current_date <= end_date:
+        date_str = current_date.isoformat()  # "YYYY-MM-DD"
+
+        if date_str in occupied_days_dict:
+            current_day = occupied_days_dict[date_str]
+            value = f"Reclamado por <@{current_day['instructor_id']}> para las {current_day['hour']}"
+        else:
+            value = "(Disponible)"
+
+        dias = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
+
+        embed.add_field(
+            name=f'{dias[current_date.weekday()]} {current_date.strftime("%d/%m/%Y")}',
+            value=value,
+            inline=False
+        )
+
+        current_date += timedelta(days=1)
+
+    return embed
+
+# ================================
+# View para orales
 # Lista cuántos orales corrigió cada ayudante en una fecha
 # Permite editar desde botones -> modal
 # ================================
@@ -148,7 +269,7 @@ class FechaNavButton(Button):
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = get_daily_count(miembro.id, fecha_str)
+            count = db.get_daily_count(miembro.id, fecha_str)
             if count > 0:
                 data_dia[str(miembro.id)] = count
         embed = build_orales_embed(nueva_fecha, data_dia, interaction, edit_mode=False)
@@ -199,7 +320,7 @@ def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
                 )
     return embed
 
-def get_orales_command() -> app_commands.Command:
+def get_orales_commands() -> app_commands.Command:
     @app_commands.command(name="orales", description="Ver y editar los orales corregidos por fecha")
     @app_commands.checks.has_permissions(kick_members=True)
     @app_commands.describe(fecha="Fecha en formato YYYY-MM-DD (opcional, por defecto hoy)")
@@ -226,7 +347,7 @@ def get_orales_command() -> app_commands.Command:
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = get_daily_count(miembro.id, fecha_str)
+            count = db.get_daily_count(miembro.id, fecha_str)
             if count > 0:
                 data_dia[str(miembro.id)] = count
 
@@ -237,16 +358,11 @@ def get_orales_command() -> app_commands.Command:
         view = OralesView(fecha_consulta, interaction, miembros_permisos, data_dia, edit_mode=False, message=msg)
         await msg.edit(view=view)
 
-    # Devuelvo el comando listo para registrarlo
-    return orales
-
-
 # ================================
 # Slash command: /aprobar_oral
 # Registra que un usuario pasó el examen oral
 # ================================
 
-def get_aprobar_oral_command() -> app_commands.Command:
     @app_commands.command(
         name="aprobar_oral",
         description="Registra que un usuario pasó el examen oral"
@@ -262,14 +378,14 @@ def get_aprobar_oral_command() -> app_commands.Command:
             return
 
         instructor_id = interaction.user.id
-        fecha = str(datetime.now(argentina_tz).date())
+        now: datetime = datetime.now(argentina_tz)
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
         passed_channel = discord.utils.get(interaction.guild.text_channels, id=PASSED_CHANNEL_ID)
 
         try:
-            oral_pass(uid, instructor_id, fecha)
+            db.oral_pass(uid, instructor_id)
             # Contar y actualizar la cantidad de orales corregidos por el instructor ese día
-            daily_count = get_daily_count(instructor_id, str(fecha))
+            daily_count = db.get_daily_count(instructor_id, now.date())
 
             # Enviar el corregido al canal de logs
             if log_channel:
@@ -281,13 +397,13 @@ def get_aprobar_oral_command() -> app_commands.Command:
 
                 # Opcional: agregar campos
                 embed.add_field(name="", value=f"Ya lleva **{daily_count} orales** corregidos hoy", inline=False)
-                embed.add_field(name="", value=f"❌ Usuario desaprobado", inline=False)
-                embed.add_field(name="Discord ID", value=f"<@{user_id}>", inline=False)
+                embed.add_field(name="", value=f"✅ Usuario aprobado", inline=False)
+                embed.add_field(name="Discord ID", value=f"{user_id}", inline=False)
                 await log_channel.send(embed=embed)
 
             if passed_channel:
                 await passed_channel.send(
-                    f"`✅` <@{uid}>\n`Instructor:` <@{instructor_id}>\n`Fecha:` {fecha}."
+                    f"`✅` <@{uid}>\n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().strftime("%d/%m/%Y")}."
                 )
 
             await interaction.followup.send(
@@ -296,9 +412,9 @@ def get_aprobar_oral_command() -> app_commands.Command:
             )
         except Exception as e:
             # Manejo de error por clave primaria duplicada (usuario ya aprobado)
-            if "Duplicate entry" in str(e) or "PRIMARY" in str(e):
+            if "Duplicate entry" in str(e) or "PRIMARY" in str(e) or "UNIQUE" in str(e):
                 await interaction.followup.send(
-                    f"`❌` El usuario <@{uid}> ya está registrado como aprobado.",
+                    f"`❌` El usuario <@{uid}> ya rindió esta semana.",
                     ephemeral=True
                 )
             elif "No se puede aprobar:" in str(e):
@@ -309,13 +425,11 @@ def get_aprobar_oral_command() -> app_commands.Command:
                     ephemeral=True  
                 )
 
-    return aprobar_oral_cmd
 
 # ================================
 # Slash command: /desaprobar_oral
 # Registra que un usuario desaprobó el examen oral
 # ================================
-def get_desaprobar_oral_command() -> app_commands.Command:
     @app_commands.command(
         name="desaprobar_oral",
         description="Registra que un usuario desaprobó el examen oral"
@@ -332,21 +446,16 @@ def get_desaprobar_oral_command() -> app_commands.Command:
             await interaction.followup.send("`❌` El ID debe ser un número válido.", ephemeral=True)
             return
 
-        # Validar que la nota no esté vacía
-        if not note.strip():
-            await interaction.followup.send("`❌` Debes ingresar un motivo o nota para el desaprobado.", ephemeral=True)
-            return
-
         instructor_id = interaction.user.id
-        fecha = datetime.now(argentina_tz).date()
+        now = datetime.now(argentina_tz)
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
         failed_channel = discord.utils.get(interaction.guild.text_channels, id=FAILED_CHANNEL_ID)
 
         try:
-            oral_fail(uid, instructor_id, fecha, note)
+            db.oral_fail(uid, instructor_id, now, note)
 
             # Obtener la cantidad actualizada
-            daily_count = get_daily_count(instructor_id, str(fecha))
+            daily_count = db.get_daily_count(instructor_id, now.date())
 
             # Enviar el corregido al canal de logs
             if log_channel:
@@ -357,16 +466,16 @@ def get_desaprobar_oral_command() -> app_commands.Command:
                 )
 
                 # Opcional: agregar campos
-                embed.add_field(name="", value=f"Ya lleva {daily_count} orales corregidos hoy", inline=True)
-                embed.add_field(name="", value=f"❌ Usuario desaprobado", inline=True)
-                embed.add_field(name="Nota", value=f"{note}", inline=True)
-                embed.add_field(name="Discord ID", value=f"<@{user_id}>", inline=True)
-                log_channel.send(emed=embed)                
+                embed.add_field(name="", value=f"Ya lleva {daily_count} orales corregidos hoy", inline=False)
+                embed.add_field(name="", value=f"❌ Usuario desaprobado", inline=False)
+                embed.add_field(name="Nota", value=f"{note}", inline=False)
+                embed.add_field(name="Discord ID", value=f"<@{user_id}>", inline=False)
+                await log_channel.send(embed=embed)                
 
             # Notificar en canal de desaprobados
             if failed_channel:
                 await failed_channel.send(
-                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {fecha}.\n`Motivo:` {note}"
+                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().isoformat()}.\n`Motivo:` {note}"
                 )
 
             # Confirmar al ejecutor
@@ -376,94 +485,122 @@ def get_desaprobar_oral_command() -> app_commands.Command:
             )
 
         except Exception as e:
-            if "No se puede aprobar:" in str(e) or "Duplicate Entry" in str(e) or "PRIMARY" in str(e):
-                await interaction.folowup.send(f"`❌` El usuario <@{uid}> ya está registrado como aprobado.", ephemeral=True)
+            if "No se puede aprobar:" in str(e) or "Duplicate Entry" in str(e) or "PRIMARY" in str(e) or "UNIQUE" in str(e):
+                await interaction.followup.send(f"`❌` El usuario <@{uid}> ya rindió esta semana.", ephemeral=True)
             else:
                 await interaction.followup.send(
                     f"`❌` Error al registrar el desaprobado: {e}",
                     ephemeral=True
                 )
 
-    return desaprobar_oral_cmd
-
-# ================================
-# Funciones auxiliares
-# ================================
-def get_oposicion(fecha: datetime) -> int:
-    day = fecha.day
-    if 1 <= day <= 7:
-        return 1
-    elif 12 <= day <= 19:
-        return 2
-    elif 24 <= day <= 28:
-        return 3
-    return None
-
-def get_oposicion_range(fecha: datetime):
-    oposicion = get_oposicion(fecha)
-    year = fecha.year
-    month = fecha.month
-    if oposicion == 1:
-        return datetime(year, month, 1).date(), datetime(year, month, 7).date()
-    elif oposicion == 2:
-        return datetime(year, month, 12).date(), datetime(year, month, 19).date()
-    elif oposicion == 3:
-        return datetime(year, month, 24).date(), datetime(year, month, 28).date()
-    return None, None
-
-def ya_desaprobo_esta_oposicion(user_id: int, fecha: datetime) -> bool:
-    from bot.db import get_connection
-    start_date, end_date = get_oposicion_range(fecha)
-    if not start_date or not end_date:
-        return False
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT 1 FROM failed WHERE user_id = %s AND date BETWEEN %s AND %s LIMIT 1",
-        (user_id, start_date, end_date)
-    )
-    result = cursor.fetchone()
-    cursor.close()
-    conn.close()
-    return result is not None
-
-def ya_aprobado(user_id: int) -> bool:
-    from bot.db import get_connection
-    conn = get_connection()
-    cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 1 FROM passed WHERE user_id = %s LIMIT 1", (user_id,))
-        result = cursor.fetchone()
-        return result is not None
-    finally:
-        cursor.close()
-        conn.close()
-
 # ================================
 # Slash command: /opos
 # Inicia las oposiciones de manera limpia
 # ================================
-def get_opos_command() -> app_commands.Command:
     @app_commands.command(
-        name="iniciar_oposiciones",
+        name="opos",
         description="Inicia las oposiciones de manera limpia"
     )
     @app_commands.checks.has_permissions(ban_members=True)              # SOLO SE PUEDE USAR SI EL USUARIO TIENE PERMISOS PARA BANEAR USUARIOS
-    # @app_commands.describe()   # LA IDEA ES QUE SOLO LAS PERSONAS CON MAYOR RANGO LO PUEDAN HACER, HAY QUE AJUSTARLO A LOS PERMISOS DE CADA GUILD
+                                        # LA IDEA ES QUE SOLO LAS PERSONAS CON MAYOR RANGO LO PUEDAN HACER, HAY QUE AJUSTARLO A LOS PERMISOS DE CADA GUILD
     async def opos(interaction: discord.Interaction, inicio: str, final: str):
         await interaction.response.defer()
-        try:
-            set_current_week(inicio, final)
-            await interaction.followup.send("Se iniciaron las opos correctamente")
-        except ValueError as e:
-            await interaction.followup.send(f"No pudieron iniciarse las opos: {e}")
+
+        channel = interaction.guild.get_channel(INTRO_PANEL_CHANNEL_ID)
+        start_date = datetime.strptime(inicio, "%Y-%m-%d").date()
+        end_date = datetime.strptime(final, "%Y-%m-%d").date()
+
+        if end_date < start_date:
+            await interaction.followup.send("`❌` La fecha de final no puede ser anterior a la de inicio")
+            return
+
+        if channel:
+            embed = build_intros_embed(start_date, end_date)
+            try:
+                msg = await interaction.followup.send(embed=embed)
+                db.create_new_week(inicio, final, msg.id)
+                view = IntroClaimView(start_date, end_date)
+                await msg.edit(view=view)
+                await interaction.followup.send("`✅` Se iniciaron las opos correctamente", ephemeral=True)
+            except ValueError as e:
+                await interaction.followup.send(f"`❌` No pudieron iniciarse las opos: {e}", ephemeral=True)
             
-    return opos
+
+# ================================
+# Slash command: /minimum
+# Consulta si se cumplió el mínimo diario
+# ================================
+    @app_commands.command(
+        name="minimum",
+        description="Consulta si cumpliste tu mínimo diario"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)              
+    async def minimum(interaction: discord.Interaction):
+        if db.isinstructor(interaction.user) == False:
+            await interaction.followup.send(f"`❌` No estás registrado como un instructor")
+            return
+        await interaction.response.defer()
+        today = str(datetime.now(argentina_tz).date())
+        count = db.get_count(interaction.user.id, today)
+        minimum = db.get_minimum(interaction.user.id)
+        if count >= minimum:
+            await interaction.followup.send(f"`✅` Ya cumpliste tu mínimo diario: vas {count} orales corregidos")
+        else:
+            diff = count - minimum
+            await interaction.followup.send(f"`❌` Todavía no cumpliste tu mínimo diario: te faltan {diff} orales")
+
+# ================================
+# Slash command: /userweek
+# Consulta el estado de la semana de un usuario
+# ================================
+    @app_commands.command(
+        name="userweek",
+        description="Consulta el estado de la semana de un usuario"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)
+    async def userweek(interaction: discord.Interaction, user: discord.Member):
+        await interaction.response.defer()
+
+        if not db.isinstructor(user.id):
+            await interaction.followup.send(f"{user.mention} no es un instructor!", ephemeral=True)
+            return
+        
+        week = db.get_current_week()
+
+        weekstart = week["date_start"]
+        weekend = week["date_end"]
+
+        start_date = datetime.strptime(weekstart, "%Y-%m-%d").date()
+        end_date = datetime.strptime(weekend, "%Y-%m-%d").date()
+
+        current_date = start_date
+
+        embed = discord.Embed(
+            title=f"Semana de {user}",
+            description="",
+            color=discord.Color.green()
+        )
+
+        today = datetime.now(argentina_tz).date()
 
 
+        while current_date <= end_date and current_date <= today:
+            fecha_str = current_date.strftime("%Y-%m-%d")
+            
+            count = db.get_daily_count(user.id, fecha_str)
+
+            embed.add_field(
+                name=fecha_str,
+                value=f"Orales: {count}",
+                inline=True
+            )
+
+            current_date += timedelta(days=1)
+            
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    # Devolver todos los comandos bajo get_orales_commands
+    return [orales, aprobar_oral_cmd, desaprobar_oral_cmd, opos, minimum, userweek]
 
 
-# No hay eventos en este archivo, solo comandos y clases.
-
-# Al final del archivo, exportar el nuevo comando para ser registrado en main.py
-# (o agrégalo donde se registran los comandos en tu setup_hook)
+## TODO sacar boton finalizar intro cuando se termina la intro 

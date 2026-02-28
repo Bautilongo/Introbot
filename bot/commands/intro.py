@@ -154,8 +154,8 @@ def get_intro_commands(client: discord.Client):
             return
 
         # Reabro el canal de voz
-        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=1329161748170674210)
-        role = discord.utils.get(interaction.guild.roles, id=1329164463504625684)
+        voice_channel = discord.utils.get(interaction.guild.voice_channels, id=INTRO_CHANNEL_ID)
+        role = discord.utils.get(interaction.guild.roles, id=INTRO_ROLE_ID)
 
         overwrite = voice_channel.overwrites_for(role)
         overwrite.connect = True

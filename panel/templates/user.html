@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
+        user.username }}</span></h1>
+<p>ID: {{ user.id }}</p>
+
+<div class="section-header">
+    <h3>Exámenes orales de {{ target["username"] }}</h3>
+    <span class="count-badge">{{ rows|length }}</span>
+</div>
+
+<div class="submissions-card">
+    {% if rows %}
+    {% for row in rows %}
+    <div class="submission-row">
+        <span class="row-index">{{ loop.index }}</span>
+
+        <!-- pfp del instructor que tomó el oral -->
+        {% if target["avatar"] %}
+        <img src="{{ target['avatar'] }}" alt="{{ target['username'] }}" class="row-avatar">
+        {% else %}
+        <div class="row-avatar row-avatar--placeholder"></div>
+        {% endif %}
+
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-username">Tomado por @{{ row["instructor_name"] }}</span>
+                <span class="row-userid">{{ row["instructor_id"] }}</span>
+                <span class="row-time">{{ row["datetime"] }}</span>
+            </div>
+        </div>
+
+        {% if admin %}
+        <div class="row-actions">
+            <form action="/instructor" method="GET">
+                <input name="instructor" value="{{ row['instructor_id'] }}" type="hidden">
+                <button type="submit" class="btn-row">Ver instructor</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state">Este usuario nunca rindió un examen oral.</div>
+    {% endif %}
+</div>
+
+{% endblock %}

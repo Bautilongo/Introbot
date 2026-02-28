@@ -1,13 +1,17 @@
 ### @@@ ESTE ARCHIVO ASUME QUE TU SCHEMA ES EL MISMO QUE ESTÁ EN README.MD @@@
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from dotenv import load_dotenv
 import os
 
 load_dotenv()
 DB_PATH = os.getenv("DB_PATH")
+INTRO_PANNEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
+
+argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
 def get_db():
     conn = sqlite3.connect(DB_PATH) # Cambiá acá si tu database no es bot.db y/o no está ubicada en bot/
@@ -15,8 +19,8 @@ def get_db():
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
-def get_daily_count(instructor_id: int, fecha: str = None):
-    fecha = fecha or str(date.today())
+def get_daily_count(instructor_id: int, fecha: datetime):
+    fecha = fecha.isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT count AS count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, fecha))
@@ -33,15 +37,15 @@ def set_daily_count(instructor_id: int, count: int, fecha: str = None):
         else:
             cursor.execute("INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)", (instructor_id, fecha, count))
 
-def oral_pass(user_id: int, instructor_id: int, fecha: str = None):
-    fecha = fecha or str(date.today())
+def oral_pass(user_id: int, instructor_id: int):
+    now = datetime.now(argentina_tz)
     with get_db() as conn:
         cursor = conn.cursor()
         try:
             # ---------------------------
             # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
             # ---------------------------
-            if already_sat_this_week(user_id, fecha):
+            if already_sat_this_week(user_id):
                 raise ValueError("No se puede aprobar: el usuario ya rindió en estas oposiciones.")
 
             row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
@@ -53,8 +57,8 @@ def oral_pass(user_id: int, instructor_id: int, fecha: str = None):
             # 2️⃣ Insertar submission y passed
             # ---------------------------
             cursor.execute(
-                "INSERT INTO submissions (user_id, instructor_id, date, week_id) VALUES (?, ?, ?, ?)",
-                (user_id, instructor_id, fecha, currentweekid)
+                "INSERT INTO submissions (user_id, instructor_id, datetime, week_id) VALUES (?, ?, ?, ?)",
+                (user_id, instructor_id, now.isoformat(), currentweekid)
             )
             submission_id = cursor.lastrowid
             cursor.execute(
@@ -67,7 +71,7 @@ def oral_pass(user_id: int, instructor_id: int, fecha: str = None):
             # ---------------------------
             cursor.execute(
                 "SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?",
-                (instructor_id, fecha)
+                (instructor_id, now.date().isoformat())
             )
             result = cursor.fetchone()
             nueva_cantidad = (result[0] if result else 0) + 1
@@ -75,29 +79,26 @@ def oral_pass(user_id: int, instructor_id: int, fecha: str = None):
             if result:
                 cursor.execute(
                     "UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?",
-                    (nueva_cantidad, instructor_id, fecha)
+                    (nueva_cantidad, instructor_id, now.date().isoformat())
                 )
             else:
                 cursor.execute(
                     "INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)",
-                    (instructor_id, fecha, nueva_cantidad)
+                    (instructor_id, now.date().isoformat(), nueva_cantidad)
                 )
 
-            conn.commit()  # todo salió bien, confirmamos cambios
-
         except Exception as e:
-            conn.rollback()  # falla algo, se deshace todo
             raise e
 
 def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = None):
-    fecha = fecha or str(date.today())
+    now = datetime.now(argentina_tz)
     with get_db() as conn:
         cursor = conn.cursor()
         try:
             # ---------------------------
             # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
             # ---------------------------
-            if already_sat_this_week(user_id, fecha):
+            if already_sat_this_week(user_id):
                 raise ValueError("No se puede desaprobar: el usuario ya rindió en estas oposiciones.")
 
             row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
@@ -109,8 +110,8 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
             # 2️⃣ Insertar submission y failed
             # ---------------------------
             cursor.execute(
-                "INSERT INTO submissions (user_id, instructor_id, date, week_id) VALUES (?, ?, ?, ?)",
-                (user_id, instructor_id, fecha, currentweekid)
+                "INSERT INTO submissions (user_id, instructor_id, datetime, week_id) VALUES (?, ?, ?, ?)",
+                (user_id, instructor_id, now.isoformat(), currentweekid)
             )
             submission_id = cursor.lastrowid
             cursor.execute(
@@ -123,7 +124,7 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
             # ---------------------------
             cursor.execute(
                 "SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?",
-                (instructor_id, fecha)
+                (instructor_id, now.date().isoformat())
             )
             result = cursor.fetchone()
             nueva_cantidad = (result[0] if result else 0) + 1
@@ -131,12 +132,12 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
             if result:
                 cursor.execute(
                     "UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?",
-                    (nueva_cantidad, instructor_id, fecha)
+                    (nueva_cantidad, instructor_id, now.date().isoformat())
                 )
             else:
                 cursor.execute(
                     "INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)",
-                    (instructor_id, fecha, nueva_cantidad)
+                    (instructor_id, now.date().isoformat(), nueva_cantidad)
                 )
 
             conn.commit()  # todo salió bien, confirmamos cambios
@@ -144,6 +145,7 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
         except Exception as e:
             conn.rollback()  # falla algo, se deshace todo
             raise e
+        
 def get_week_by_date(fecha):
     with get_db() as conn:
         cursor = conn.cursor()
@@ -151,13 +153,21 @@ def get_week_by_date(fecha):
         row = cursor.fetchone()
         return row[0]
     
+def get_current_week():
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM weeks WHERE current = 1")
+        row = cursor.fetchone()
+        return row
+    
+
 def add_oral(instructor_id: int, fecha):  
     # Sumar 1 oral corregido para el instructor
     fecha_str = str(fecha)
     current_count = get_daily_count(instructor_id, fecha_str)
     set_daily_count(instructor_id, current_count + 1, fecha_str)
 
-def already_sat_this_week_set(user_id: int, fecha, flag: bool):
+def already_sat_this_week_set(user_id: int, flag: bool):
 
     flag_int = int(flag)
 
@@ -169,7 +179,7 @@ def already_sat_this_week_set(user_id: int, fecha, flag: bool):
         ON CONFLICT(user_id) DO UPDATE SET sat=excluded.sat
         """, (user_id, flag_int))
 
-def already_sat_this_week(user_id: int, fecha) -> bool:
+def already_sat_this_week(user_id: int) -> bool:
 
     with get_db() as conn:
         cursor = conn.cursor()
@@ -179,20 +189,17 @@ def already_sat_this_week(user_id: int, fecha) -> bool:
             return False
         return bool(row[0])
 
-def set_current_week(start: str, end: str):
+def create_new_week(start: str, end: str, message_id: int):
     """
     Setea una nueva semana en la tabla weeks.
     start, end: strings en formato 'YYYY-MM-DD'
     """
-    from bot.db import get_db
 
     start_date = datetime.strptime(start, "%Y-%m-%d").date()
     end_date = datetime.strptime(end, "%Y-%m-%d").date()
 
-    # Calculamos los 7 días de la semana incluyendo start y end
-    total_days = (end_date - start_date).days + 1
-    if total_days != 7:
-        raise ValueError("La semana debe tener exactamente 7 días.")
+    if end_date < start_date:
+        raise ValueError("La fecha de fin no puede ser anterior a la de inicio")
 
     with get_db() as conn:
         cursor = conn.cursor()
@@ -212,6 +219,192 @@ def set_current_week(start: str, end: str):
 
         # Insertar la nueva semana
         cursor.execute(
-            "INSERT INTO weeks (date_start, date_end, current) VALUES (?, ?, 1)",
-            (str(start_date), str(end_date))
+            "INSERT INTO weeks (date_start, date_end, message_id) VALUES (?, ?, ?)",
+            (start_date.isoformat(), end_date.isoformat(), message_id) # .isoformat() devuelve lo mismo que str() pero de manera más clara
         )
+
+        week_id = cursor.lastrowid
+        current_day = start_date
+
+        # Insertar nuevos días de introducciones
+        while current_day <= end_date:
+            cursor.execute(
+                "INSERT INTO week_introductions (week_id, date, instructor_id, hour) VALUES (?, ?, NULL, NULL)",
+                (week_id, current_day)
+            )
+            current_day = current_day + timedelta(days=1)
+
+def register_instructor(instructor_id, minimum, username):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "SELECT 1 FROM instructors WHERE id = ?", (instructor_id,)
+            )
+
+            exists = cursor.fetchone() is not None
+
+            cursor.execute("""
+            INSERT INTO instructors (id, minimum, username)
+            VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+            minimum = excluded.minimum
+            """, (instructor_id, minimum, username))
+
+            if exists:
+                return 1
+            else:
+                return 0
+        except Exception as e:
+            raise ValueError(str(e))
+        
+def unregister_instructor(instructor_id):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT 1 FROM instructors WHERE id = ?", (instructor_id,))
+            exists = cursor.fetchone() is not None
+
+            cursor.execute("DELETE FROM instructors WHERE id = ?", (instructor_id,))
+            if exists:
+                return 1
+            else:
+                return 0
+        except Exception as e:
+            raise ValueError(str(e))
+
+def get_count(instructor_id, date) -> int:
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, date))
+            count = cursor.fetchone()[0]
+            return count
+    except Exception as e:
+        print(e)
+
+def isinstructor(instructor_id) -> bool:
+    with get_db() as conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT id FROM instructors WHERE id = ?", (instructor_id,))
+            row = cursor.fetchone()[0]
+            if row is not None:
+                return True
+            else: 
+                return False
+        except Exception as e:
+            print(e)
+
+def get_minimum(instructor_id) -> int:
+    with get_db() as conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT minimum FROM instructors WHERE id = ?", (instructor_id,))
+            row = cursor.fetchone()[0]
+            return row
+        except Exception as e:
+            print(e)
+
+def get_week_by_date(target_date: str) -> int | None:
+    with get_db() as conn:
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (target_date, target_date))
+
+        row = cursor.fetchone()
+        return row["id"] if row else None
+
+def get_occupied_days() -> list[str]:
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM weeks WHERE current = 1")
+        week = cursor.fetchone()
+        if not week:
+            return []
+        cursor.execute(
+            """
+            SELECT date, instructor_id, id, hour
+            FROM week_introductions
+            WHERE week_id = ?
+            AND instructor_id IS NOT NULL
+            """,
+            (week["id"],)
+        )
+        rows = cursor.fetchall()
+        return rows
+
+def day_claim(instructor_id, hour, day: str) -> int | None:
+    with get_db() as conn:
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            UPDATE week_introductions
+            SET instructor_id = ?, hour = ?
+            WHERE date = ? AND instructor_id IS NULL
+        """, (instructor_id, hour, day))
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            # Nadie pudo reclamar porque ya estaba ocupado
+            return None
+        else:
+            # Claim hecho exitosamente
+            cursor.execute("SELECT id FROM week_introductions WHERE date = ?", (day,))
+            return cursor.fetchone()["id"]            
+
+def day_unclaim(id):
+    with get_db() as conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, hour = NULL WHERE id = ?", (id,))
+        except Exception as e:
+            print(e)
+
+def get_users():
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id FROM users
+            UNION
+            SELECT user_id AS id FROM submissions
+            UNION 
+            SELECT id FROM instructors
+            """
+        )
+        rows = cursor.fetchall()
+        return rows
+
+def update_users(users):
+    with get_db() as conn:
+        cursor = conn.cursor()
+
+        data = [
+            (u["id"], u["username"], u["avatar"])
+            for u in users
+        ]
+        try:
+            cursor.executemany("""
+                INSERT INTO users (id, username, avatar)
+                VALUES (?, ?, ?)
+                ON CONFLICT(id)
+                DO UPDATE SET
+                    username = excluded.username,
+                    avatar = excluded.avatar
+            """, data)
+        except Exception as e:
+            print("No se pudo updatear la tabla de usuarios:", str(e))
+
+def update_instructors():
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE instructors
+            SET username = (
+                SELECT username
+                FROM users
+                WHERE users.id = instructors.id
+            )
+            WHERE id IN (SELECT id FROM users)
+        """)

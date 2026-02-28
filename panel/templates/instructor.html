@@ -1,0 +1,111 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
+        user.username }}</span></h1>
+
+<div class="section-header">
+    {% if today %}
+    <h3>Orales corregidos de {{ instructor["username"] }} hoy</h3>
+    {% else %}
+    <h3>Orales corregidos de {{ instructor["username"] }} el {{ date }}</h3>
+    {% endif %}
+    <span class="count-badge">{{ rows|length }}</span>
+</div>
+
+<!-- Controles de navegación de fecha -->
+<div class="date-controls">
+    <form action="/instructor/{{ instructor['id'] }}" method="post">
+        <input name="date" value="{{ date_yesterday }}" type="hidden">
+        <button type="submit" class="btn-date-nav" title="Día anterior">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <polyline points="10 4 6 8 10 12" />
+            </svg>
+        </button>
+    </form>
+
+    <form action="/instructor/{{ instructor['id'] }}" method="post" id="dateformat" class="date-search-form" novalidate>
+        <div class="date-input-wrapper">
+            <input type="text" id="fecha" name="date" placeholder="AAAA-MM-DD" autocomplete="off" class="date-input">
+            <button type="submit" class="btn-date-search">Buscar</button>
+        </div>
+        <span class="date-error" id="error">Formato inválido — usá AAAA-MM-DD</span>
+    </form>
+
+    {% if not today %}
+    <form action="/instructor/{{ instructor['id'] }}" method="post">
+        <input name="date" value="{{ date_tomorrow }}" type="hidden">
+        <button type="submit" class="btn-date-nav" title="Día siguiente">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <polyline points="6 4 10 8 6 12" />
+            </svg>
+        </button>
+    </form>
+    {% else %}
+    <!-- placeholder para mantener el layout cuando no hay botón > -->
+    <div style="width: 32px;"></div>
+    {% endif %}
+</div>
+
+<script>
+    const form = document.getElementById("dateformat");
+    const input = document.getElementById("fecha");
+    const error = document.getElementById("error");
+    const pattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    form.addEventListener("submit", (e) => {
+        if (!pattern.test(input.value.trim())) {
+            e.preventDefault();
+            error.classList.add("visible");
+            input.classList.add("input-error");
+        } else {
+            error.classList.remove("visible");
+            input.classList.remove("input-error");
+        }
+    });
+
+    input.addEventListener("input", () => {
+        if (input.validity.valid) {
+            error.classList.remove("visible");
+            input.classList.remove("input-error");
+        }
+    });
+</script>
+
+<div class="submissions-card">
+    {% if rows %}
+    {% for row in rows %}
+    <div class="submission-row">
+        <span class="row-index">{{ loop.index }}</span>
+
+        <!-- pfp del alumno -->
+        {% if row["avatar"] %}
+        <img src="{{ row['avatar']}}" alt="{{ row['username'] }}" class="row-avatar">
+        {% else %}
+        <div class="row-avatar row-avatar--placeholder"></div>
+        {% endif %}
+
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-username">@{{ row["username"] }}</span>
+                <span class="row-userid">{{ row["user_id"] }}</span>
+                <span class="row-time">{{ row["datetime"] }}</span>
+            </div>
+        </div>
+
+        <div class="row-actions">
+            <form action="/user" method="GET">
+                <input name="user" value="{{ row['user_id'] }}" type="hidden">
+                <button type="submit" class="btn-row">Ver alumno</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state">No hay orales registrados para hoy.</div>
+    {% endif %}
+</div>
+
+{% endblock %}
