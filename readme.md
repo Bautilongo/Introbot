@@ -137,21 +137,22 @@ CREATE TABLE sat_this_week (
     sat BOOLEAN DEFAULT 0,
     FOREIGN KEY(week_id) REFERENCES weeks(id)
 );
-CREATE TABLE week_introductions (
-    id INTEGER PRIMARY KEY,
-    week_id INTEGER NOT NULL,
-    date TEXT NOT NULL,
-    instructor_id INTEGER,
-    hour TEXT,
-    UNIQUE(week_id, date),
-    FOREIGN KEY(week_id) REFERENCES weeks(id)
-);
 CREATE TABLE weeks (
      id INTEGER PRIMARY KEY,
      date_start TEXT NOT NULL,
      date_end TEXT NOT NULL,
      message_id INTEGER,
     current INTEGER DEFAULT 1
+);
+CREATE TABLE week_introductions (
+    id INTEGER PRIMARY KEY,
+    week_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    instructor_id INTEGER,
+    done INTEGER DEFAULT 0,
+    hour TEXT,
+    UNIQUE(week_id, date),
+    FOREIGN KEY(week_id) REFERENCES weeks(id)
 );
 CREATE TABLE users (
         id INTEGER PRIMARY KEY,

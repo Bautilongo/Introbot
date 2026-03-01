@@ -214,7 +214,7 @@ def build_intros_embed(start_date, end_date):
         dias = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
 
         embed.add_field(
-            name=f'{dias[current_date.weekday()]} {current_date.strftime("%d/%m/%Y")}',
+            name=f'{dias[current_date.weekday()]} {current_date.strftime("%d/%m")}',
             value=value,
             inline=False
         )
@@ -522,7 +522,7 @@ def get_orales_commands() -> app_commands.Command:
         if channel:
             embed = build_intros_embed(start_date, end_date)
             try:
-                msg = await interaction.followup.send(embed=embed)
+                msg = await channel.send(embed=embed)
                 db.create_new_week(inicio, final, msg.id)
                 view = IntroClaimView(start_date, end_date)
                 await msg.edit(view=view)
