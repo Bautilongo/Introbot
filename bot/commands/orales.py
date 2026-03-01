@@ -403,7 +403,7 @@ def get_orales_commands() -> app_commands.Command:
 
             if passed_channel:
                 await passed_channel.send(
-                    f"`✅` <@{uid}>\n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().strftime("%d/%m/%Y")}."
+                    f"`✅` <@{uid}>\n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().strftime('%d/%m/%Y')}."
                 )
 
             await interaction.followup.send(

@@ -99,6 +99,13 @@ a {
     color: var(--text-muted);
     transition: background var(--transition), color var(--transition);
     letter-spacing: -0.01em;
+    /* reset para cuando es <button> */
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font);
+    display: inline-flex;
+    align-items: center;
 }
 
 .nav-link:hover {
@@ -109,6 +116,81 @@ a {
 .nav-link.active {
     background: var(--pill-hover);
     color: var(--text-primary);
+}
+
+/* Botón de búsqueda — ícono SVG integrado */
+.nav-search-btn {
+    padding: 11px 14px;
+}
+
+.nav-search-btn svg {
+    width: 1.1em;
+    height: 1.1em;
+    display: block;
+}
+
+/* Estado activo del botón cuando la barra está abierta */
+.nav-search-btn.active {
+    background: var(--pill-hover);
+    color: var(--text-primary);
+}
+
+/* =========================================
+   Barra de búsqueda pill — debajo del navbar
+   ========================================= */
+.search-bar-wrapper {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    width: 50%;
+    /* animación de entrada */
+    opacity: 0;
+    translate: -50% -8px;
+    pointer-events: none;
+    transition: opacity 0.2s ease, translate 0.2s ease;
+}
+
+.search-bar-wrapper.open {
+    opacity: 1;
+    translate: -50% 0;
+    pointer-events: all;
+}
+
+.search-bar-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    background: var(--pill);
+    border: 1px solid var(--pill-border);
+    border-radius: var(--radius-pill);
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+        0 8px 32px rgba(0, 0, 0, 0.6),
+        0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.search-bar-icon {
+    width: 1em;
+    height: 1em;
+    color: var(--text-dim);
+    flex-shrink: 0;
+}
+
+.search-bar-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--font);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+.search-bar-input::placeholder {
+    color: var(--text-dim);
 }
 
 /* Divisor visual — pegado al auth, a la izquierda del avatar/botón */
