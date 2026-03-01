@@ -24,7 +24,12 @@
                 {% if user %}
                 <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">Panel</a>
                 {% endif %}
-                <button class="nav-link"><svg xmlns="http://www.w3.org/2000/svg" height="48px" viewBox="0 -960 960 960" width="48px" fill="#e3e3e3"><path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"/></svg></button>
+                <button class="nav-link nav-search-btn" id="searchToggle" onclick="toggleSearch()" title="Buscar">
+                    <svg viewBox="0 -960 960 960" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path
+                            d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z" />
+                    </svg>
+                </button>
             </div>
 
             <div class="nav-auth">
@@ -49,6 +54,72 @@
                 {% endif %}
             </div>
         </nav>
+
+        <!-- Barra de búsqueda pill debajo de la navbar -->
+        <div class="search-bar-wrapper" id="searchBarWrapper">
+            <div class="search-bar-pill" id="searchBarPill">
+                <svg class="search-bar-icon" viewBox="0 -960 960 960" fill="currentColor">
+                    <path
+                        d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z" />
+                </svg>
+                <input type="text" id="searchInput" class="search-bar-input" placeholder="Buscar instructor o usuario por discord id"
+                    autocomplete="off">
+                <div class="results">
+                </div>
+            </div>
+        </div>
+<script>
+let timeout = null;
+
+document.getElementById("searchInput").addEventListener("input", function() {
+    clearTimeout(timeout);
+    const value = this.value.trim();
+    const resultsDiv = document.querySelector(".results");
+
+    resultsDiv.innerHTML = "";
+
+    timeout = setTimeout(() => {
+        if (value.length < 5) return;
+
+        fetch(`/api/dashboard_data?input=${encodeURIComponent(value)}`)
+            .then(res => res.json())
+            .then(data => {
+                resultsDiv.innerHTML = "";
+
+                if (data.length === 0) {
+                    resultsDiv.innerHTML = "<div class='result-item'>No encontrado</div>";
+                    return;
+                }
+
+                data.forEach(item => {
+                    const div = document.createElement("div");
+                    div.classList.add("result-item");
+
+                    if (item.type === "user") {
+                        div.innerHTML = `
+                            👤 Usuario: ${item.username}
+                        `;
+                        div.onclick = () => {
+                            window.location.href = `/user?user=${item.id}`;
+                        };
+                    }
+
+                    if (item.type === "instructor") {
+                        div.innerHTML = `
+                            🧑‍🏫 Instructor: ${item.username}
+                        `;
+                        div.onclick = () => {
+                            window.location.href = `/instructor/${item.id}`;
+                        };
+                    }
+
+                    resultsDiv.appendChild(div);
+                });
+            });
+
+    }, 300);
+});
+</script>
     </div>
 
     <main class="main-content">
@@ -56,17 +127,49 @@
     </main>
 
     <script>
+        // --- Dropdown de perfil ---
         function toggleDropdown() {
             const dropdown = document.getElementById('dropdown');
             dropdown.classList.toggle('open');
         }
 
-        // Cerrar dropdown al hacer click fuera
         document.addEventListener('click', function (e) {
             const wrapper = document.getElementById('profileWrapper');
             if (wrapper && !wrapper.contains(e.target)) {
                 const dropdown = document.getElementById('dropdown');
                 if (dropdown) dropdown.classList.remove('open');
+            }
+        });
+
+        // --- Barra de búsqueda ---
+        const searchToggle = document.getElementById('searchToggle');
+        const searchBarWrapper = document.getElementById('searchBarWrapper');
+        const searchBarPill = document.getElementById('searchBarPill');
+        const searchInput = document.getElementById('searchInput');
+
+        function toggleSearch() {
+            const isOpen = searchBarWrapper.classList.toggle('open');
+            searchToggle.classList.toggle('active', isOpen);
+            if (isOpen) {
+                setTimeout(() => searchInput.focus(), 120);
+            }
+        }
+
+        // Cerrar al clickear fuera de la barra Y fuera del botón
+        document.addEventListener('click', function (e) {
+            if (
+                searchBarWrapper.classList.contains('open') &&
+                !searchBarWrapper.contains(e.target) &&
+                !searchToggle.contains(e.target)
+            ) {
+                searchBarWrapper.classList.remove('open');
+            }
+        });
+
+        // Cerrar también con Escape
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                searchBarWrapper.classList.remove('open');
             }
         });
     </script>

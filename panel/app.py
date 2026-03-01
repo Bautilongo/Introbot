@@ -200,6 +200,45 @@ def database():
         rows = cursor.fetchall()
         return jsonify([dict(row) for row in rows])
 
+@app.route("/api/dashboard_data")
+@login_required_API
+def dashboard_data():
+    user_input = request.args.get("input", "").strip()
+
+    if not user_input.isdigit():
+        return jsonify([])
+
+    results = []
+
+    with db.get_db() as conn:
+        # Buscar como usuario
+        cursor = conn.execute(
+            "SELECT id, username FROM users WHERE id = ?",
+            (user_input,)
+        )
+        user = cursor.fetchone()
+        if user:
+            results.append({
+                "type": "user",
+                "id": user["id"],
+                "username": user["username"]
+            })
+
+        # Buscar como instructor
+        cursor = conn.execute(
+            "SELECT id, username FROM instructors WHERE id = ?",
+            (user_input,)
+        )
+        instructor = cursor.fetchone()
+        if instructor:
+            results.append({
+                "type": "instructor",
+                "id": instructor["id"],
+                "username": instructor["username"]
+            })
+
+    return jsonify(results)
+
 def get_guild_permissions(access_token):
     url = "https://discord.com/api/users/@me/guilds"
     headers = {"Authorization": f"Bearer {access_token}"}
@@ -211,6 +250,35 @@ def get_guild_permissions(access_token):
 
 def has_permission(perms, permission_flag):
     return (perms & permission_flag) == permission_flag
+
+def get_autocomplete(id):
+    with db.get_db() as conn:
+        cursor = conn.cursor
+        cursor.execute(
+            """
+            SELECT 
+            i.id, 
+            u.avatar,
+            u.username
+            FROM instructors i
+            LEFT JOIN users u ON i.id = u.id
+            WHERE i.id = ?
+            """, (id,)
+        )
+        instructor = cursor.fetchone()
+        cursor.execute(
+            """
+            SELECT id,
+            avatar,
+            username 
+            FROM users
+            WHERE id = ?
+            """, (id,)
+        )
+        user = cursor.fetchone()
+        return [instructor, user]
+
+        
 
 def get_submissions(user_id, date):
     with db.get_db() as conn:
