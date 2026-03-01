@@ -62,64 +62,13 @@
                     <path
                         d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z" />
                 </svg>
-                <input type="text" id="searchInput" class="search-bar-input" placeholder="Buscar instructor o usuario por discord id"
-                    autocomplete="off">
-                <div class="results">
-                </div>
+                <input type="text" id="searchInput" class="search-bar-input"
+                    placeholder="Buscar instructor o usuario por discord id" autocomplete="off">
             </div>
+            <!-- Contenedor autocompletado separado del input alineado -->
+            <div class="results" id="searchResults"></div>
         </div>
-<script>
-let timeout = null;
 
-document.getElementById("searchInput").addEventListener("input", function() {
-    clearTimeout(timeout);
-    const value = this.value.trim();
-    const resultsDiv = document.querySelector(".results");
-
-    resultsDiv.innerHTML = "";
-
-    timeout = setTimeout(() => {
-        if (value.length < 5) return;
-
-        fetch(`/api/dashboard_data?input=${encodeURIComponent(value)}`)
-            .then(res => res.json())
-            .then(data => {
-                resultsDiv.innerHTML = "";
-
-                if (data.length === 0) {
-                    resultsDiv.innerHTML = "<div class='result-item'>No encontrado</div>";
-                    return;
-                }
-
-                data.forEach(item => {
-                    const div = document.createElement("div");
-                    div.classList.add("result-item");
-
-                    if (item.type === "user") {
-                        div.innerHTML = `
-                            👤 Usuario: ${item.username}
-                        `;
-                        div.onclick = () => {
-                            window.location.href = `/user?user=${item.id}`;
-                        };
-                    }
-
-                    if (item.type === "instructor") {
-                        div.innerHTML = `
-                            🧑‍🏫 Instructor: ${item.username}
-                        `;
-                        div.onclick = () => {
-                            window.location.href = `/instructor/${item.id}`;
-                        };
-                    }
-
-                    resultsDiv.appendChild(div);
-                });
-            });
-
-    }, 300);
-});
-</script>
     </div>
 
     <main class="main-content">
@@ -127,6 +76,71 @@ document.getElementById("searchInput").addEventListener("input", function() {
     </main>
 
     <script>
+        let searchTimeout = null;
+        const searchInputEl = document.getElementById("searchInput");
+        const resultsDiv = document.getElementById("searchResults");
+
+        searchInputEl.addEventListener("input", function () {
+            clearTimeout(searchTimeout);
+            const value = this.value.trim();
+
+            if (value.length < 5) {
+                resultsDiv.innerHTML = "";
+                resultsDiv.classList.remove("visible");
+                return;
+            }
+
+            searchTimeout = setTimeout(() => {
+                fetch(`/api/dashboard_data?input=${encodeURIComponent(value)}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        resultsDiv.innerHTML = "";
+
+                        if (data.length === 0) {
+                            resultsDiv.innerHTML = "<div class='result-empty'>No encontrado</div>";
+                            resultsDiv.classList.add("visible");
+                            return;
+                        }
+
+                        data.forEach(item => {
+                            const div = document.createElement("div");
+                            div.classList.add("result-item");
+
+                            // Se asume que item.avatar puede venir en el JSON. 
+                            // Si no viene, se usa el placeholder idéntico al del resto de la página.
+                            let avatarHtml = '';
+                            if (item.avatar) {
+                                avatarHtml = `<img src="${item.avatar}" class="result-avatar" alt="Avatar">`;
+                            } else {
+                                avatarHtml = `<div class="result-avatar result-avatar--placeholder"></div>`;
+                            }
+
+                            const typeLabel = item.type === "instructor" ? "Instructor" : "Usuario";
+                            const linkDestination = item.type === "instructor" ? `/instructor?instructor=${item.id}` : `/user?user=${item.id}`;
+
+                            div.innerHTML = `
+                                ${avatarHtml}
+                                <div class="result-info">
+                                    <div class="result-line-main">@${item.username}</div>
+                                    <div class="result-line-sub">
+                                        <span class="result-id">${item.id}</span>
+                                        <span class="result-badge result-badge--${item.type}">${typeLabel}</span>
+                                    </div>
+                                </div>
+                            `;
+
+                            div.onclick = () => {
+                                window.location.href = linkDestination;
+                            };
+
+                            resultsDiv.appendChild(div);
+                        });
+
+                        resultsDiv.classList.add("visible");
+                    })
+                    .catch(err => console.error(err));
+            }, 300);
+        });
         // --- Dropdown de perfil ---
         function toggleDropdown() {
             const dropdown = document.getElementById('dropdown');
@@ -145,13 +159,29 @@ document.getElementById("searchInput").addEventListener("input", function() {
         const searchToggle = document.getElementById('searchToggle');
         const searchBarWrapper = document.getElementById('searchBarWrapper');
         const searchBarPill = document.getElementById('searchBarPill');
-        const searchInput = document.getElementById('searchInput');
+        // searchInputEl y resultsDiv ya definidos arriba
+
+        function closeSearch() {
+            searchBarWrapper.classList.remove('open');
+            searchToggle.classList.remove('active');
+
+            // Limpiamos los resultados con un pequeño delay para que primero se vea 
+            // la animación de la barra cerrándose. 
+            setTimeout(() => {
+                searchInputEl.value = "";
+                resultsDiv.innerHTML = "";
+                resultsDiv.classList.remove('visible');
+            }, 200);
+        }
 
         function toggleSearch() {
-            const isOpen = searchBarWrapper.classList.toggle('open');
-            searchToggle.classList.toggle('active', isOpen);
+            const isOpen = searchBarWrapper.classList.contains('open');
             if (isOpen) {
-                setTimeout(() => searchInput.focus(), 120);
+                closeSearch();
+            } else {
+                searchBarWrapper.classList.add('open');
+                searchToggle.classList.add('active');
+                setTimeout(() => searchInputEl.focus(), 120);
             }
         }
 
@@ -162,18 +192,17 @@ document.getElementById("searchInput").addEventListener("input", function() {
                 !searchBarWrapper.contains(e.target) &&
                 !searchToggle.contains(e.target)
             ) {
-                searchBarWrapper.classList.remove('open');
+                closeSearch();
             }
         });
 
         // Cerrar también con Escape
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
-                searchBarWrapper.classList.remove('open');
+                closeSearch();
             }
         });
     </script>
-
 </body>
 
 </html>
