@@ -6,9 +6,71 @@
 <p>ID: {{ user.id }}</p>
 
 <div class="section-header">
-    <h3>Exámenes orales de {{ target["username"] }}</h3>
+    {% if today %}
+    <h3>Exámenes orales de {{ target["username"] }} hoy</h3>
+    {% else %}
+    <h3>Exámenes orales de {{ target["username"] }} el {{ date }}</h3>
+    {% endif %}
     <span class="count-badge">{{ rows|length }}</span>
 </div>
+
+<!-- Controles de navegación de fecha -->
+<div class="date-controls">
+    <form action="/user/{{ target['id'] }}" method="post">
+        <input name="date" value="{{ date_yesterday }}" type="hidden">
+        <button type="submit" class="btn-date-nav" title="Día anterior">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <polyline points="10 4 6 8 10 12" />
+            </svg>
+        </button>
+    </form>
+
+    <form action="/user/{{ target['id'] }}" method="post" id="dateformat" class="date-search-form" novalidate>
+        <div class="date-input-wrapper">
+            <input type="text" id="fecha" name="date" placeholder="AAAA-MM-DD" autocomplete="off" class="date-input">
+            <button type="submit" class="btn-date-search">Buscar</button>
+        </div>
+        <span class="date-error" id="error">Formato inválido — usá AAAA-MM-DD</span>
+    </form>
+
+    {% if not today %}
+    <form action="/user/{{ target['id'] }}" method="post">
+        <input name="date" value="{{ date_tomorrow }}" type="hidden">
+        <button type="submit" class="btn-date-nav" title="Día siguiente">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <polyline points="6 4 10 8 6 12" />
+            </svg>
+        </button>
+    </form>
+    {% else %}
+    <div style="width: 32px;"></div>
+    {% endif %}
+</div>
+
+<script>
+    const form = document.getElementById("dateformat");
+    const input = document.getElementById("fecha");
+    const error = document.getElementById("error");
+    const pattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    form.addEventListener("submit", (e) => {
+        if (!pattern.test(input.value.trim())) {
+            e.preventDefault();
+            error.classList.add("visible");
+            input.classList.add("input-error");
+        } else {
+            error.classList.remove("visible");
+            input.classList.remove("input-error");
+        }
+    });
+
+    input.addEventListener("input", () => {
+        error.classList.remove("visible");
+        input.classList.remove("input-error");
+    });
+</script>
 
 <div class="submissions-card">
     {% if rows %}
@@ -33,10 +95,8 @@
 
         {% if admin %}
         <div class="row-actions">
-            <form action="/instructor" method="GET">
-                <input name="instructor" value="{{ row['instructor_id'] }}" type="hidden">
-                <button type="submit" class="btn-row">Ver instructor</button>
-            </form>
+            <button onclick="window.location.href='/instructor/{{ row.instructor_id }}'" class="btn-row">Ver
+                instructor</button>
         </div>
         {% endif %}
     </div>
