@@ -213,7 +213,7 @@ def dashboard_data():
     with db.get_db() as conn:
         # Buscar como usuario
         cursor = conn.execute(
-            "SELECT id, username FROM users WHERE id = ?",
+            "SELECT id, username, avatar FROM users WHERE id = ?",
             (user_input,)
         )
         user = cursor.fetchone()
@@ -221,12 +221,13 @@ def dashboard_data():
             results.append({
                 "type": "user",
                 "id": user["id"],
-                "username": user["username"]
+                "username": user["username"],
+                "avatar": user["avatar"]
             })
 
         # Buscar como instructor
         cursor = conn.execute(
-            "SELECT id, username FROM instructors WHERE id = ?",
+            "SELECT i.id, i.username, u.avatar FROM instructors i JOIN users u ON i.id = u.id WHERE i.id = ?",
             (user_input,)
         )
         instructor = cursor.fetchone()
@@ -234,9 +235,10 @@ def dashboard_data():
             results.append({
                 "type": "instructor",
                 "id": instructor["id"],
-                "username": instructor["username"]
+                "username": instructor["username"],
+                "avatar":  instructor["avatar"]
             })
-
+    print(results)
     return jsonify(results)
 
 def get_guild_permissions(access_token):
@@ -258,8 +260,8 @@ def get_autocomplete(id):
             """
             SELECT 
             i.id, 
-            u.avatar,
-            u.username
+            i.username,
+            u.avatar
             FROM instructors i
             LEFT JOIN users u ON i.id = u.id
             WHERE i.id = ?
