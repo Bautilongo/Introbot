@@ -17,8 +17,8 @@
         <span class="row-index">{{ loop.index }}</span>
 
         <!-- pfp del instructor que tomó el oral -->
-        {% if target["avatar"] %}
-        <img src="{{ target['avatar'] }}" alt="{{ target['username'] }}" class="row-avatar">
+        {% if row["avatar"] %}
+        <img src="{{ row['avatar'] }}" alt="{{ row['username'] }}" class="row-avatar">
         {% else %}
         <div class="row-avatar row-avatar--placeholder"></div>
         {% endif %}

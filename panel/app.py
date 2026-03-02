@@ -10,7 +10,6 @@ from functools import wraps
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../bot")))
 import db
 
-
 dotenv.load_dotenv()
 
 CLIENT_ID = os.getenv("CLIENT_ID")
@@ -187,10 +186,8 @@ def user_view(target_id):
         if has_permission(perms, BAN_MEMBERS):
             admin = True
     user = session.get("user")
-    
     target = get_userinfo(target_id)
     rows = get_usersubmissions(target_id)
-    
     return render_template("user.html", user=user, target=target, rows=rows, admin=admin, perms=True)
 
 @app.route("/user")
@@ -369,6 +366,7 @@ def get_usersubmissions(user_id):
         SELECT 
             s.*,
             i.username AS instructor_name,
+            u.avatar,
             CASE
                 WHEN p.submission_id IS NOT NULL THEN 'passed'
                 WHEN f.submission_id IS NOT NULL THEN 'failed'
@@ -382,6 +380,8 @@ def get_usersubmissions(user_id):
             ON s.id = p.submission_id
         LEFT JOIN failed f
             ON s.id = f.submission_id
+        LEFT JOIN users u
+            ON i.id = u.id
         WHERE s.user_id = ?
         ORDER BY s.datetime DESC;
         """, (user_id,)
