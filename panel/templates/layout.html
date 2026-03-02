@@ -23,6 +23,8 @@
                 <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">Inicio</a>
                 {% if user %}
                 <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">Panel</a>
+                <a href="/instructor" class="nav-link {% if '/instructor' in request.path %}active{% endif %}">Tu
+                    perfil</a>
                 <button class="nav-link nav-search-btn" id="searchToggle" onclick="toggleSearch()" title="Buscar">
                     <svg viewBox="0 -960 960 960" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                         <path
@@ -74,6 +76,13 @@
     <main class="main-content">
         {% block body %}{% endblock %}
     </main>
+
+    <footer class="main-footer">
+        <div class="footer-credits">
+            Bair.es facciones<br>
+            Developed by <span class="discord-mention">@Bauti</span>
+        </div>
+    </footer>
 
     <script>
         let searchTimeout = null;
