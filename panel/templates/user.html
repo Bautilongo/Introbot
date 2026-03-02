@@ -35,8 +35,24 @@
             <div class="row-line">
                 <span class="row-username">Tomado por @{{ row["instructor_name"] }}</span>
                 <span class="row-userid">{{ row["instructor_id"] }}</span>
+
+                <span class="status-pill status-pill--{{ row['status'] }}">{{ row["status"] }}</span>
+
+                {% if row["status"] == 'failed' and row["note"] %}
+                <button class="btn-row btn-note-toggle" onclick="toggleNote(this)">Ver motivo</button>
+                {% endif %}
+
                 <span class="row-time">{{ row["datetime"] }}</span>
             </div>
+
+            {% if row["status"] == 'failed' and row["note"] %}
+            <div class="note-container">
+                <div class="note-inner">
+                    <div class="note-header">Motivo del desaprobado</div>
+                    <div class="note-content">{{ row["note"] }}</div>
+                </div>
+            </div>
+            {% endif %}
         </div>
 
         {% if admin %}
@@ -53,5 +69,14 @@
     <div class="empty-state">Este usuario nunca rindió un examen oral.</div>
     {% endif %}
 </div>
+
+<script>
+    function toggleNote(btn) {
+        const rowInfo = btn.closest('.row-info');
+        const container = rowInfo.querySelector('.note-container');
+        container.classList.toggle('open');
+        btn.textContent = container.classList.contains('open') ? 'Ocultar motivo' : 'Ver motivo';
+    }
+</script>
 
 {% endblock %}

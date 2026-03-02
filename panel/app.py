@@ -329,12 +329,9 @@ def get_submissions(instructor_id, date):
             )
         )
 
+
         rows = cursor.fetchall()
         submissions = [dict(row) for row in rows]
-
-        if not submissions:
-            print("not submissions")
-
 
         # Formateo de hora
         for submission in submissions:
