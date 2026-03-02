@@ -4,13 +4,15 @@
 <h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
         user.username }}</span></h1>
 
-{% if today %}
-<h3>Orales corregidos por todos los instructores hoy</h3>
-{% else %}
-<h3>Orales corregidos por todos los instructores el {{ date }}</h3>
-{% endif %}
-<span class="count-badge">{{ rows|length }}</span>
+<div class="section-header">
+    {% if today %}
+    <h3>Orales corregidos por todos los instructores hoy</h3>
+    {% else %}
+    <h3>Orales corregidos por todos los instructores el {{ date }}</h3>
+    {% endif %}
+    <span class="count-badge">{{ rows|length }}</span>
 </div>
+
 
 <!-- Controles de navegación de fecha -->
 <div class="date-controls">
