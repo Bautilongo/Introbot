@@ -1,8 +1,54 @@
-# Ignorar todas las carpetas __pycache__ en cualquier parte del repo
+# =========================
+# Python
+# =========================
+
+# Bytecode
 **/__pycache__/
-
-# Ignorar todos los archivos compilados de Python
 *.py[cod]
+*$py.class
 
-# Ignorar las databases
+# =========================
+# Virtual environments
+# =========================
+
+venv/
+.env/
+.venv/
+ENV/
+
+# =========================
+# Environment files (ANYWHERE)
+# =========================
+
+.env
+.env.*
+**/.env
+**/.env.*
+
+# =========================
+# Flask sessions
+# =========================
+
+panel/flask_session/
+flask_session/
+instance/
+
+# =========================
+# Databases
+# =========================
+
 *.db
+*.sqlite3
+
+# =========================
+# Logs
+# =========================
+
+*.log
+
+# =========================
+# OS files
+# =========================
+
+.DS_Store
+Thumbs.db
