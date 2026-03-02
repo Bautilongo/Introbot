@@ -3,7 +3,7 @@ import requests
 import dotenv
 import os
 import sys
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, time, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
 
@@ -117,17 +117,23 @@ def dashboard():
         elif not has_permission(perms, KICK_MEMBERS):
             return render_template("index.html", user=user)
         
-    date = request.form.get("date")
-    today = False
-
-    if not date:
+    date_str = request.form.get("date") or request.args.get("date")
+    try:
+        date = datetime.fromisoformat(date_str).date()
+    except (ValueError, TypeError, AttributeError):
         date = datetime.now(argentina_tz).date()
+
+    today = False
+    
+    date_yesterday = date - timedelta(days=1)
+    date_tomorrow = date + timedelta(days=1)
+
+    if date == datetime.now(argentina_tz).date():
         today = True
-    elif date == datetime.now(argentina_tz).date():
-        today = True
+        date_tomorrow = None
 
     submissions = get_dashboardsubmissons(date)
-    return render_template("dashboard.html", user=user, rows=submissions, admin=admin, date=date, today=today) # TODO falta todo 
+    return render_template("dashboard.html", user=user, rows=submissions, admin=admin, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
 
 @app.route("/instructor/<int:instructor_id>", methods=["GET", "POST"])
 @login_required
@@ -162,7 +168,7 @@ def instructor(instructor_id):
         today = True
         date_tomorrow = None
 
-    submissions = get_submissions(instructor_id, date)
+    submissions = get_submissions(int(instructor_id), date)
     return render_template("instructor.html", user=user, rows=submissions, instructor=instructor, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
 
 @app.route("/instructor")
@@ -171,9 +177,9 @@ def selfinstructor():
     user_id = session["user"]["id"]
     return redirect(url_for("instructor", instructor_id=user_id))    
 
-@app.route("/user")
+@app.route("/user/<target_id>", methods=["GET", "POST"])
 @login_required
-def user():
+def user_view(target_id):
     token = session.get("access_token")
     admin = False
     perms = get_guild_permissions(token)
@@ -181,10 +187,19 @@ def user():
         if has_permission(perms, BAN_MEMBERS):
             admin = True
     user = session.get("user")
-    target_id = request.args.get("user")
+    
     target = get_userinfo(target_id)
     rows = get_usersubmissions(target_id)
+    
     return render_template("user.html", user=user, target=target, rows=rows, admin=admin, perms=True)
+
+@app.route("/user")
+@login_required
+def user_redirect():
+    target_id = request.args.get("user")
+    if target_id:
+        return redirect(url_for("user_view", target_id=target_id))
+    return redirect(url_for("dashboard"))
 
 @app.route("/logout")
 def logout():
@@ -280,37 +295,51 @@ def get_autocomplete(id):
         user = cursor.fetchone()
         return [instructor, user]
 
-        
-
-def get_submissions(user_id, date):
+def get_submissions(instructor_id, date):
     with db.get_db() as conn:
-        cursor = conn.execute(
+        cursor = conn.cursor()
+
+        # Usamos el parámetro date que viene de la ruta
+        # Y formateamos como YYYY-MM-DD para coincidir con la query manual que funciona
+        start_date = date.isoformat()
+        end_date = (date + timedelta(days=1)).isoformat()
+        cursor.execute(
             """
             SELECT
-            s.user_id,
-            u.username,
-            u.avatar,
-            s.datetime,
-            CASE
-                WHEN p.submission_id IS NOT NULL THEN 'passed'
-                WHEN f.submission_id IS NOT NULL THEN 'failed'
-                ELSE 'unknown'
-            END AS status,
-            f.note
-        FROM submissions s
-        LEFT JOIN users u ON s.user_id = u.id
-        LEFT JOIN passed p ON s.id = p.submission_id
-        LEFT JOIN failed f ON s.id = f.submission_id
-        WHERE s.instructor_id = ?
-        AND s.datetime >= ?
-        AND s.datetime < ?
-        ORDER BY s.datetime DESC;
-        """, (user_id, date.isoformat(), (date + timedelta(days=1)).isoformat())
+                s.user_id,
+                u.username,
+                u.avatar,
+                s.datetime,
+                CASE
+                    WHEN p.submission_id IS NOT NULL THEN 'passed'
+                    WHEN f.submission_id IS NOT NULL THEN 'failed'
+                    ELSE 'unknown'
+                END AS status,
+                f.note
+            FROM submissions s
+            LEFT JOIN users u ON s.user_id = u.id
+            LEFT JOIN passed p ON s.id = p.submission_id
+            LEFT JOIN failed f ON s.id = f.submission_id
+            WHERE s.instructor_id = ?
+            AND s.datetime >= ?
+            AND s.datetime < ?
+            ORDER BY s.datetime DESC;
+            """,
+            (
+                instructor_id,
+                start_date,
+                end_date
+            )
         )
-        submissions = cursor.fetchall()
 
-        submissions = [dict(row) for row in submissions]
+        rows = cursor.fetchall()
+        submissions = [dict(row) for row in rows]
 
+        if not submissions:
+            print("not submissions")
+
+
+        # Formateo de hora
         for submission in submissions:
             submission["datetime"] = datetime.fromisoformat(
                 submission["datetime"]
@@ -334,6 +363,7 @@ def get_userinfo(user_id):
 def get_usersubmissions(user_id):
     with db.get_db() as conn:
         cursor = conn.cursor()
+        
         cursor.execute(
         """        
         SELECT 
@@ -363,7 +393,6 @@ def get_usersubmissions(user_id):
             submission["datetime"] = datetime.fromisoformat(
                 submission["datetime"]
             ).strftime("%d/%m/%Y")
-        print(str(submissions))
         return submissions
     
 def get_dashboardsubmissons(date: date):
