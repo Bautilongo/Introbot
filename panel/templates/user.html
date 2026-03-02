@@ -1,9 +1,17 @@
 {% extends "layout.html" %}
 
 {% block body %}
-<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
-        user.username }}</span></h1>
-
+<div class="profile-hero">
+    {% if target.avatar %}
+    <img src="{{ target.avatar }}" class="hero-avatar" alt="{{ target.username }}">
+    {% else %}
+    <div class="hero-avatar" style="background: var(--pill-hover)"></div>
+    {% endif %}
+    <div class="hero-info">
+        <h1>{{ target.username }}</h1>
+        <p>Alumno • ID: {{ target.id }}</p>
+    </div>
+</div>
 <div class="section-header">
     <h3>Exámenes orales de {{ target["username"] }}</h3>
     <span class="count-badge">{{ rows|length }}</span>

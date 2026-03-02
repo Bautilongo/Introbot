@@ -1,8 +1,17 @@
 {% extends "layout.html" %}
 
 {% block body %}
-<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
-        user.username }}</span></h1>
+<div class="profile-hero">
+    {% if instructor.avatar %}
+    <img src="{{ instructor.avatar }}" class="hero-avatar" alt="{{ instructor.username }}">
+    {% else %}
+    <div class="hero-avatar" style="background: var(--pill-hover)"></div>
+    {% endif %}
+    <div class="hero-info">
+        <h1>{{ instructor.username }}</h1>
+        <p>Instructor • ID: {{ instructor.id }}</p>
+    </div>
+</div>
 
 <div class="section-header">
     {% if today %}
