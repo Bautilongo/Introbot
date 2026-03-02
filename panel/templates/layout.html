@@ -116,7 +116,7 @@
                             }
 
                             const typeLabel = item.type === "instructor" ? "Instructor" : "Usuario";
-                            const linkDestination = item.type === "instructor" ? `/instructor?instructor=${item.id}` : `/user?user=${item.id}`;
+                            const linkDestination = item.type === "instructor" ? `/instructor/${item.id}` : `/user/${item.id}`;
 
                             div.innerHTML = `
                                 ${avatarHtml}
