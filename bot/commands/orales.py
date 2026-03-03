@@ -517,7 +517,7 @@ def get_orales_commands() -> app_commands.Command:
         if channel:
             embed = build_intros_embed(start_date, end_date)
             try:
-                msg = await interaction.followup.send(embed=embed)
+                msg = await channel.send(embed=embed)
                 db.create_new_week(inicio, final, msg.id)
                 view = IntroClaimView(start_date, end_date)
                 await msg.edit(view=view)
