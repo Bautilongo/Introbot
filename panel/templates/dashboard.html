@@ -6,23 +6,13 @@
 
 <div class="section-header">
     {% if today %}
-<<<<<<< HEAD
-    <h3>Orales corregidos hoy por todos los instructores:</h3>
-    {% else %}
-    <h3>Orales corregidos el {{ date }} por todos los instructores:</h3>
-=======
     <h3>Orales corregidos por todos los instructores hoy</h3>
     {% else %}
     <h3>Orales corregidos por todos los instructores el {{ date }}</h3>
->>>>>>> main
     {% endif %}
     <span class="count-badge">{{ rows|length }}</span>
 </div>
 
-<<<<<<< HEAD
-=======
-
->>>>>>> main
 <!-- Controles de navegación de fecha -->
 <div class="date-controls">
     <form action="/dashboard" method="post">
@@ -77,13 +67,6 @@
     });
 
     input.addEventListener("input", () => {
-<<<<<<< HEAD
-        error.classList.remove("visible");
-        input.classList.remove("input-error");
-    });
-</script>
-
-=======
         if (input.validity.valid) {
             error.classList.remove("visible");
             input.classList.remove("input-error");
@@ -92,7 +75,6 @@
 </script>
 
 
->>>>>>> main
 <div class="submissions-card">
     {% if rows %}
     {% for row in rows %}

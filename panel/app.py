@@ -116,22 +116,14 @@ def dashboard():
         elif not has_permission(perms, KICK_MEMBERS):
             return render_template("index.html", user=user)
         
-<<<<<<< HEAD
-    date_str = request.form.get("date")
-=======
     date_str = request.form.get("date") or request.args.get("date")
->>>>>>> main
     try:
         date = datetime.fromisoformat(date_str).date()
     except (ValueError, TypeError, AttributeError):
         date = datetime.now(argentina_tz).date()
 
     today = False
-<<<<<<< HEAD
-
-=======
     
->>>>>>> main
     date_yesterday = date - timedelta(days=1)
     date_tomorrow = date + timedelta(days=1)
 
@@ -140,20 +132,7 @@ def dashboard():
         date_tomorrow = None
 
     submissions = get_dashboardsubmissons(date)
-<<<<<<< HEAD
-    return render_template(
-        "dashboard.html", 
-        user=user, 
-        rows=submissions, 
-        admin=admin, 
-        date_yesterday=date_yesterday.isoformat(), 
-        date=date.strftime("%d/%m/%Y"), 
-        date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, 
-        today=today
-    ) 
-=======
     return render_template("dashboard.html", user=user, rows=submissions, admin=admin, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
->>>>>>> main
 
 @app.route("/instructor/<int:instructor_id>", methods=["GET", "POST"])
 @login_required
@@ -197,15 +176,9 @@ def selfinstructor():
     user_id = session["user"]["id"]
     return redirect(url_for("instructor", instructor_id=user_id))    
 
-<<<<<<< HEAD
-@app.route("/user/<int:target_id>", methods=["GET", "POST"])
-@login_required
-def user(target_id):
-=======
 @app.route("/user/<target_id>", methods=["GET", "POST"])
 @login_required
 def user_view(target_id):
->>>>>>> main
     token = session.get("access_token")
     admin = False
     perms = get_guild_permissions(token)
@@ -452,11 +425,7 @@ def get_usersubmissions(user_id, date: date):
         for submission in submissions:
             submission["datetime"] = datetime.fromisoformat(
                 submission["datetime"]
-<<<<<<< HEAD
-            ).strftime(strf)
-=======
             ).strftime("%d/%m/%Y")
->>>>>>> main
         return submissions
     
 def get_dashboardsubmissons(date: date):
