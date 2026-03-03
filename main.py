@@ -6,8 +6,10 @@ import sys
 from dotenv import load_dotenv
 import requests
 from datetime import datetime, timedelta, timezone, date, time
+import inspect
 from zoneinfo import ZoneInfo
 from typing import Optional
+import asyncio
 from discord import app_commands
 from discord.ext import tasks
 # === cargar las variables de entorno ===
@@ -119,28 +121,38 @@ async def heartbeat_check():
         print(f"Error en heartbeat: {e}")
 
 
-@tasks.loop(minutes=180)
+@tasks.loop(minutes=60)
 async def update_users_db():
     db_users = db.get_users()   # usuarios existentes en DB
     updated_users = []          # lista nueva
+    guild = await client.fetch_guild(GUILD_ID)
+
+    actions = [guild.get_member, guild.fetch_member, client.get_user, client.fetch_user]
 
     for u in db_users:
         uid = u["id"]
+        user = None
 
-        user = client.get_user(uid)
-
-        if user is None:
+        for action in actions:
             try:
-                user = await client.fetch_user(uid)
-            except:
-                continue 
+                if inspect.iscoroutinefunction(action):
+                    user = await action(uid)
+                else:
+                    user = action(uid)
+            except discord.NotFound:
+                continue
 
-        updated_users.append({
-            "id": user.id,
-            "username": user.name,
-            "avatar": user.display_avatar.url
-        })
+            if user:
+                break
 
+        if user:  # solo si encontramos info
+            updated_users.append({
+                "id": user.id,
+                "username": user.display_name,
+                "avatar": user.display_avatar.url
+            })
+
+    print("updateando...")
     db.update_users(updated_users)
     db.update_instructors()
 
