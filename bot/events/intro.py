@@ -8,7 +8,7 @@ import os
 
 from .. import db
 
-load_dotenv()
+load_dotenv() # Permite abrir el archivo .env
 GENERAL_CHANNEL_ID = int(os.getenv("GENERAL_CHANNEL_ID"))
 GUILD_ID = int(os.getenv("GUILD_ID"))
 INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID"))
@@ -18,7 +18,7 @@ ANNOUNCES_CHANNEL_ID = int(os.getenv("ANNOUNCES_CHANNEL_ID"))
 
 ARG_TZ = pytz.timezone("America/Argentina/Buenos_Aires")
 
-def build_intro_announce(intro_role, instructor_id, date, hour, last_day):
+def build_intro_announce(intro_role, instructor_id, date, hour, last_day): # Permite construir el mensaje que se envía a anuncios
 
     message_cond = None
 
@@ -29,12 +29,12 @@ def build_intro_announce(intro_role, instructor_id, date, hour, last_day):
 
     message = (f"""
     ## {intro_role.mention} \n
-    Se les informa que el día {date.strftime("%d/%m")} se estará realizando una introducción a cargo de <@{instructor_id}> \n
-    Horario: {hour} \n\n
-    **SEAN PUNTUALES!** \n
-    Si entran  o salen dentro de la introducción tendran que rehacerla \n\n
-    Por favor, antes de asistir, enviar su STEAM HEXADECIMAL a <#1329623820792889427> \n\n
-    """ + message_cond
+Se les informa que el día {date.strftime("%d/%m")} se estará realizando una introducción a cargo de <@{instructor_id}> \n
+Horario: {hour} \n\n
+**SEAN PUNTUALES!** \n
+Si entran  o salen dentro de la introducción tendran que rehacerla \n\n
+Por favor, antes de asistir, enviar su STEAM HEXADECIMAL a <#1329623820792889427> \n\n
+""" + message_cond
     )
 
     return message
@@ -51,7 +51,6 @@ def setup_intro_event(client):
             # Se manda un mensaje al general etiquetando a todos los instructores
             guild = client.get_guild(GUILD_ID)
             if not guild:
-                print("AUXILIO ME DESMAYO NO HAY GUILD POR FAVOR ARREGLALO BAUTISTA")
                 return
             general = guild.get_channel(GENERAL_CHANNEL_ID)
             instructor_role = discord.utils.get(guild.roles, id=INSTRUCTOR_ROLE_ID)
@@ -63,7 +62,6 @@ def setup_intro_event(client):
             # Se manda un mensaje a anuncios informando la introducción
             guild = client.get_guild(GUILD_ID)
             if not guild:
-                print("AUXILIO ME DESMAYO NO HAY GUILD POR FAVOR ARREGLALO BAUTISTA")
                 return
             announces = guild.get_channel(ANNOUNCES_CHANNEL_ID)
             role = discord.utils.get(guild.roles, id=INTRO_ROLE_ID)
@@ -71,10 +69,15 @@ def setup_intro_event(client):
                 await announces.send(build_intro_announce(role, today_occupied["instructor_id"], date.fromisoformat(today_occupied["date"]), today_occupied["hour"], check_last_day(today_occupied["id"])))
                 set_today_done(today_occupied["id"]) # registra en la db que esa introducción ya se realizó (aunque no, pero ya no hay que mandar el anuncio otra vez)
         elif done:
+            print("YA SE MANDO EL MENSAJE")
             return
             
     intro_event.start()
 
+
+#
+# FUNCIONES AUXILIARES
+#
 
 def check_time() -> bool:
     current_time = datetime.now(ARG_TZ).time()
@@ -87,14 +90,14 @@ def check_today_occupied(days): # Devuelve la información de la introducción o
             return day if day["hour"] and day["instructor_id"] else None
     return None
     
-def check_today_done(days) -> bool:
+def check_today_done(days) -> bool: # Devuelve True o False si ya se hizo la intro de hoy
     today = datetime.now(ARG_TZ).date()
     for day in days:
         if date.fromisoformat(day["date"]) == today:
             return day["done"] == 1
     return False
             
-def set_today_done(day):
+def set_today_done(day): # Permite setear como completada la intro de hoy
     with db.get_db() as conn:
         cursor = conn.cursor()
         cursor.execute(
