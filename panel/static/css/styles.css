@@ -46,6 +46,8 @@ body {
     font-optical-sizing: auto;
     min-height: 100vh;
     line-height: 1.6;
+    display: flex;
+    flex-direction: column;
 }
 
 a {
@@ -441,11 +443,13 @@ a {
    Main content
    ========================================= */
 .main-content {
+    flex: 1;
     padding-top: 140px;
     /* espacio para navbar fija */
     padding-inline: 24px;
     max-width: 960px;
     margin-inline: auto;
+    width: 100%;
 }
 
 /* =========================================
@@ -492,15 +496,72 @@ p {
     padding-bottom: 10px;
 }
 
-.section-header .count-badge {
+/* Global count badge */
+.count-badge {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     background: var(--surface);
     border: 1px solid var(--pill-border);
     border-radius: var(--radius-pill);
-    padding: 2px 9px;
+    padding: 2px 10px;
+    height: fit-content;
+    white-space: nowrap;
 }
+
+/* --- Hero profile section --- */
+.profile-hero {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 28px;
+    background: var(--surface);
+    border: 1px solid var(--pill-border);
+    border-radius: var(--radius-md);
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+}
+
+.profile-hero::before {
+    content: '';
+    position: absolute;
+    top: -50px;
+    right: -50px;
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+    opacity: 0.04;
+    filter: blur(40px);
+}
+
+.hero-avatar {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: 3px solid var(--pill);
+    flex-shrink: 0;
+    object-fit: cover;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    background: var(--pill-hover);
+}
+
+.hero-info {
+    flex: 1;
+}
+
+.hero-info h1 {
+    margin: 0;
+    font-size: 1.85rem;
+    letter-spacing: -0.04em;
+}
+
+.hero-info p {
+    margin-top: 4px;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+}
+
 
 /* Tarjeta contenedora */
 .submissions-card {
@@ -513,9 +574,10 @@ p {
 /* Fila individual */
 .submission-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    /* Fix layout shift: align to top */
     gap: 16px;
-    padding: 14px 20px;
+    padding: 16px 20px;
     border-bottom: 1px solid var(--pill-border);
     transition: background var(--transition);
 }
@@ -530,6 +592,8 @@ p {
 
 /* Número de índice */
 .row-index {
+    padding-top: 4px;
+    /* Align with text */
     font-size: 0.72rem;
     font-weight: 700;
     color: var(--text-dim);
@@ -594,6 +658,8 @@ p {
 
 /* Avatar circular en filas */
 .row-avatar {
+    margin-top: 2px;
+    /* Align with text */
     width: 28px;
     height: 28px;
     border-radius: 50%;
@@ -616,6 +682,8 @@ p {
 
 /* Acciones al final de la fila */
 .row-actions {
+    padding-top: 2px;
+    /* Align with text */
     display: flex;
     align-items: center;
     gap: 6px;
@@ -757,4 +825,118 @@ p {
 
 .date-error.visible {
     display: block;
+}
+
+/* Status Pill Styles */
+.status-pill {
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 9px;
+    border-radius: var(--radius-sm);
+    letter-spacing: 0.05em;
+}
+
+.status-pill--passed {
+    background: rgba(59, 165, 93, 0.15);
+    color: var(--success);
+}
+
+.status-pill--failed {
+    background: rgba(237, 66, 69, 0.15);
+    color: var(--fail);
+}
+
+.status-pill--unknown {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-muted);
+}
+
+/* Collapsible Note Styles with Smooth Transition */
+.note-container {
+    width: 100%;
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s ease-out, margin-top 0.3s ease-out;
+    overflow: hidden;
+}
+
+.note-container.open {
+    grid-template-rows: 1fr;
+    margin-top: 12px;
+}
+
+.note-inner {
+    min-height: 0;
+    opacity: 0;
+    transition: opacity 0.2s ease-out;
+}
+
+.note-container.open .note-inner {
+    opacity: 1;
+    transition-delay: 0.1s;
+}
+
+.note-content {
+    background: rgba(237, 66, 69, 0.04);
+    border-left: 2px solid var(--fail);
+    padding: 12px 16px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.note-header {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--fail);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+}
+
+.btn-note-toggle {
+    margin-left: 8px !important;
+    color: var(--fail) !important;
+    border-color: rgba(237, 66, 69, 0.3) !important;
+}
+
+.btn-note-toggle:hover {
+    background: rgba(237, 66, 69, 0.1) !important;
+    border-color: var(--fail) !important;
+}
+
+/* --- Footer & Credits --- */
+.main-footer {
+    padding: 60px 20px 40px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    line-height: 1.8;
+}
+
+.footer-credits {
+    opacity: 0.8;
+}
+
+.discord-mention {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(88, 101, 242, 0.3);
+    color: #dee0fc;
+    padding: 0 4px;
+    border-radius: 3px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s;
+    text-decoration: none;
+    line-height: 1.3;
+}
+
+.discord-mention:hover {
+    background: #5865f2;
+    color: #ffffff;
 }

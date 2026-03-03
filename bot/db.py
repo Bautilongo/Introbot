@@ -14,7 +14,7 @@ INTRO_PANNEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
 argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH) # Cambiá acá si tu database no es bot.db y/o no está ubicada en bot/
+    conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -211,6 +211,8 @@ def create_new_week(start: str, end: str, message_id: int):
             existing_end = datetime.strptime(row["date_end"], "%Y-%m-%d").date()
             # Si hay superposición
             if not (end_date < existing_start or start_date > existing_end):
+                # cursor.execute("PRAGMA database_list;")
+                # print(cursor.fetchall())
                 raise ValueError(f"La nueva semana se superpone con la semana existente {row['id']}")
 
         # Desactivar semana actual y reiniciar gente que rindió

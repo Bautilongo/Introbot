@@ -2,17 +2,27 @@
 
 {% block body %}
 <h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
-        user.username }}</span></h1>
+        user.global_name }}</span></h1>
 
 <div class="section-header">
     {% if today %}
+<<<<<<< HEAD
     <h3>Orales corregidos hoy por todos los instructores:</h3>
     {% else %}
     <h3>Orales corregidos el {{ date }} por todos los instructores:</h3>
+=======
+    <h3>Orales corregidos por todos los instructores hoy</h3>
+    {% else %}
+    <h3>Orales corregidos por todos los instructores el {{ date }}</h3>
+>>>>>>> main
     {% endif %}
     <span class="count-badge">{{ rows|length }}</span>
 </div>
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> main
 <!-- Controles de navegación de fecha -->
 <div class="date-controls">
     <form action="/dashboard" method="post">
@@ -67,11 +77,22 @@
     });
 
     input.addEventListener("input", () => {
+<<<<<<< HEAD
         error.classList.remove("visible");
         input.classList.remove("input-error");
     });
 </script>
 
+=======
+        if (input.validity.valid) {
+            error.classList.remove("visible");
+            input.classList.remove("input-error");
+        }
+    });
+</script>
+
+
+>>>>>>> main
 <div class="submissions-card">
     {% if rows %}
     {% for row in rows %}
@@ -90,12 +111,27 @@
             <div class="row-line">
                 <span class="row-username">@{{ row["user_name"] }}</span>
                 <span class="row-userid">{{ row["user_id"] }}</span>
+
+                <span class="status-pill status-pill--{{ row['status'] }}">{{ row["status"] }}</span>
+
+                {% if row["status"] == 'failed' and row["note"] %}
+                <button class="btn-row btn-note-toggle" onclick="toggleNote(this)">Ver motivo</button>
+                {% endif %}
             </div>
             <div class="row-line row-line--secondary">
                 <span class="row-label">por</span>
                 <span class="row-instructorname">@{{ row["instructor_name"] }}</span>
                 <span class="row-userid">{{ row["instructor_id"] }}</span>
             </div>
+
+            {% if row["status"] == 'failed' and row["note"] %}
+            <div class="note-container">
+                <div class="note-inner">
+                    <div class="note-header">Motivo del desaprobado</div>
+                    <div class="note-content">{{ row["note"] }}</div>
+                </div>
+            </div>
+            {% endif %}
         </div>
 
         <div class="row-actions">
@@ -112,5 +148,14 @@
     <div class="empty-state">No hay orales registrados para hoy.</div>
     {% endif %}
 </div>
+
+<script>
+    function toggleNote(btn) {
+        const rowInfo = btn.closest('.row-info');
+        const container = rowInfo.querySelector('.note-container');
+        container.classList.toggle('open');
+        btn.textContent = container.classList.contains('open') ? 'Ocultar motivo' : 'Ver motivo';
+    }
+</script>
 
 {% endblock %}
