@@ -54,3 +54,4 @@ instance/
 Thumbs.db
 panel/.env
 panel/.env
+.env
