@@ -43,12 +43,11 @@ def setup_intro_event(client):
     @tasks.loop(minutes=30)
     async def intro_event():
         occupied_days = db.get_occupied_days()
-        t = check_time() 
-        try:
-            today_occupied = check_today_occupied(occupied_days)
-        except ValueError:
-            print("NO HAY SEMANA PERRITO MALVADO")
+        if occupied_days is None:
+            print("NO HAY SEMANA PERRITO")
             return
+        t = check_time() 
+        today_occupied = check_today_occupied(occupied_days)
         done = check_today_done(occupied_days)
 
         if t and today_occupied is None and not done: # Si pasaron las 16hs y no se registró ninguna introducción,
@@ -59,7 +58,7 @@ def setup_intro_event(client):
             general = guild.get_channel(GENERAL_CHANNEL_ID)
             instructor_role = discord.utils.get(guild.roles, id=INSTRUCTOR_ROLE_ID)
             if general:
-                await general.send(f"{instructor_role.mention}, no hay una introducción registrada para hoy. Por favor, reclamen el día en <#{INTRO_PANEL_CHANNEL_ID}> lo más pronto posible.")
+                await general.send(f"{instructor_role.mention}, no hay una introducción registrada 1hoy. Por favor, reclamen el día en <#{INTRO_PANEL_CHANNEL_ID}> lo más pronto posible.")
             else:
                 print("NO SE ENCONTRO GENERAL")
         elif t and today_occupied and not done:
