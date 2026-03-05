@@ -2,7 +2,7 @@
 import discord
 from discord import app_commands
 from discord.ui import Button, View, Modal, TextInput
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time
 from typing import Optional
 from dotenv import load_dotenv
 import os
@@ -148,6 +148,9 @@ class IntroClaimView(discord.ui.View):
                 async def on_submit(modal_self, modal_interaction: discord.Interaction):
                     await modal_interaction.response.defer()
                     hour = modal_self.hora_input.value.strip()
+                    if not is_valid_time(hour):
+                        await modal_interaction.followup.send('`❌` Debes ingresar un horario válido en el formato HH:MM', ephemeral=True)
+                        return
 
                     instructor_id = interaction.user.id
                     claim_id = db.day_claim(instructor_id, hour, date_value)
@@ -182,7 +185,7 @@ class IntroClaimView(discord.ui.View):
                     if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
                         item.style = discord.ButtonStyle.success
                         item.callback = self.make_active_callback(date_value)
-                await interaction.response.edit_message(view=self)
+                await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
                 await interaction.followup.send(f'`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}', ephemeral=True)
         return callback
 
@@ -195,6 +198,8 @@ def build_intros_embed(start_date, end_date):
 
     occupied_days = db.get_occupied_days()
     occupied_days_dict = {day["date"]: day for day in occupied_days}  # para acceso rápido por fecha
+    for day in occupied_days:
+        print(day["date"], day["instructor_id"], day["id"], day["hour"])
 
     current_date = start_date
     while current_date <= end_date:
@@ -202,14 +207,14 @@ def build_intros_embed(start_date, end_date):
 
         if date_str in occupied_days_dict:
             current_day = occupied_days_dict[date_str]
-            value = f"Reclamado por <@{current_day['instructor_id']}> para las {current_day['hour']}"
+            value = f"Reclamado por <@{current_day['instructor_id']}> para las {current_day['hour']}hs"
         else:
             value = "(Disponible)"
 
         dias = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
 
         embed.add_field(
-            name=f'{dias[current_date.weekday()]} {current_date.strftime("%d/%m/%Y")}',
+            name=f'{dias[current_date.weekday()]} {current_date.strftime("%d/%m")}',
             value=value,
             inline=False
         )
@@ -602,5 +607,11 @@ def get_orales_commands() -> app_commands.Command:
     # Devolver todos los comandos bajo get_orales_commands
     return [orales, aprobar_oral_cmd, desaprobar_oral_cmd, opos, minimum, userweek]
 
+def is_valid_time(s):
+    try:
+        time.fromisoformat(s)
+        return True
+    except ValueError:
+        return False
 
 ## TODO sacar boton finalizar intro cuando se termina la intro 

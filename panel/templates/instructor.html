@@ -121,10 +121,7 @@
         </div>
 
         <div class="row-actions">
-            <form action="/user" method="GET">
-                <input name="user" value="{{ row['user_id'] }}" type="hidden">
-                <button type="submit" class="btn-row">Ver alumno</button>
-            </form>
+            <button onclick="window.location.href='/user/{{ row.user_id }}'" class="btn-row">Ver alumno</button>
         </div>
     </div>
     {% endfor %}

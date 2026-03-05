@@ -6,6 +6,7 @@ import sys
 from dotenv import load_dotenv
 import requests
 from datetime import datetime, timedelta, timezone, date, time
+import asyncio
 import inspect
 from zoneinfo import ZoneInfo
 from typing import Optional
@@ -38,6 +39,7 @@ from bot.commands.orales import get_orales_commands, IntroClaimView
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
+from bot.events.intro import setup_intro_event
 
 # === Configuración de zona horaria ===
 # Necesario para que todo use hora de Argentina (evito errores de UTC)
@@ -103,6 +105,7 @@ async def on_ready():
     print(f"✅ Bot conectado como {client.user}")
     heartbeat_check.start()  # arrancar el loop del heartbeat
     update_users_db.start()
+    setup_intro_event(client)
 
 # === Heartbeat loop ===
 # Envia 💗 cada 5 minutos en un canal para que no timeoutee la API de discord
