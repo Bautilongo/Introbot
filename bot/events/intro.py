@@ -44,7 +44,11 @@ def setup_intro_event(client):
     async def intro_event():
         occupied_days = db.get_occupied_days()
         t = check_time() 
-        today_occupied = check_today_occupied(occupied_days)
+        try:
+            today_occupied = check_today_occupied(occupied_days)
+        except ValueError:
+            print("NO HAY SEMANA PERRITO MALVADO")
+            return
         done = check_today_done(occupied_days)
 
         if t and today_occupied is None and not done: # Si pasaron las 16hs y no se registró ninguna introducción,
