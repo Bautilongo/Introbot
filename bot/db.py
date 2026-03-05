@@ -317,13 +317,13 @@ def get_week_by_date(target_date: str) -> int | None:
         row = cursor.fetchone()
         return row["id"] if row else None
 
-def get_occupied_days() -> list[str]:
+def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SOLAMENTE CUANDO NO HAY WEEK EN LA DATABASE PARA NO ROMPER LOS EVENTOS
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT id FROM weeks WHERE current = 1")
         week = cursor.fetchone()
         if not week:
-            return []
+            return None
         cursor.execute(
             """
             SELECT date, instructor_id, id, hour, done

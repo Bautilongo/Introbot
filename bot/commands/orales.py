@@ -104,7 +104,8 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
 class IntroClaimView(discord.ui.View):
     def __init__(self, start_date, end_date):
         super().__init__(timeout=None)
-        self.occupied_days = db.get_occupied_days()
+        db_occupied_days = db.get_occupied_days() 
+        self.occupied_days = db_occupied_days if db_occupied_days is not None else []
         self.start = start_date
         self.end = end_date
         occupied_days_dates = []
