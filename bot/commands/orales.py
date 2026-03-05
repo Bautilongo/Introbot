@@ -198,6 +198,8 @@ def build_intros_embed(start_date, end_date):
     )
 
     occupied_days = db.get_occupied_days()
+    if occupied_days is None:
+        occupied_days = []
     occupied_days_dict = {day["date"]: day for day in occupied_days}  # para acceso rápido por fecha
     for day in occupied_days:
         print(day["date"], day["instructor_id"], day["id"], day["hour"])
@@ -524,7 +526,7 @@ def get_orales_commands() -> app_commands.Command:
             embed = build_intros_embed(start_date, end_date)
             try:
                 msg = await channel.send(embed=embed)
-                db.create_new_week(inicio, final, msg.id)
+                db.create_new_week(start_date, end_date, msg.id)
                 view = IntroClaimView(start_date, end_date)
                 await msg.edit(view=view)
                 await interaction.followup.send("`✅` Se iniciaron las opos correctamente", ephemeral=True)

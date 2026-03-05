@@ -189,15 +189,12 @@ def already_sat_this_week(user_id: int) -> bool:
             return False
         return bool(row[0])
 
-def create_new_week(start: str, end: str, message_id: int):
+def create_new_week(start_date: str, end_date: str, message_id: int):
     """
     Setea una nueva semana en la tabla weeks.
     start, end: strings en formato 'YYYY-MM-DD'
     """
-
-    start_date = datetime.strptime(start, "%Y-%m-%d").date()
-    end_date = datetime.strptime(end, "%Y-%m-%d").date()
-
+    
     if end_date < start_date:
         raise ValueError("La fecha de fin no puede ser anterior a la de inicio")
 
