@@ -88,6 +88,8 @@ def check_time() -> bool:
     return current_time >= time(16, 0)
 
 def check_today_occupied(days): # Devuelve la información de la introducción o None si no está registrada
+    if not days:
+        return None
     today = datetime.now(ARG_TZ).date()
     for day in days:
         if date.fromisoformat(day["date"]) == today:
