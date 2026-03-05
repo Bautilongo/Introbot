@@ -13,7 +13,6 @@
     <span class="count-badge">{{ rows|length }}</span>
 </div>
 
-
 <!-- Controles de navegación de fecha -->
 <div class="date-controls">
     <form action="/dashboard" method="post">
@@ -119,15 +118,10 @@
 
         <div class="row-actions">
             <span class="row-time">{{ row["datetime"] }}</span>
-            <form action="/user" method="GET">
-                <input name="user" value="{{ row['user_id'] }}" type="hidden">
-                <button type="submit" class="btn-row">Ver alumno</button>
-            </form>
+            <button onclick="window.location.href='/user/{{ row.user_id }}'" class="btn-row">Ver alumno</button>
             {% if admin %}
-            <form action="/instructor" method="GET">
-                <input name="instructor" value="{{ row['instructor_id'] }}" type="hidden">
-                <button type="submit" class="btn-row">Ver instructor</button>
-            </form>
+            <button onclick="window.location.href='/instructor/{{ row.instructor_id }}'" class="btn-row">Ver
+                instructor</button>
             {% endif %}
         </div>
     </div>

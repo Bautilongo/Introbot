@@ -185,10 +185,38 @@ def user_view(target_id):
     if perms is not None:
         if has_permission(perms, BAN_MEMBERS):
             admin = True
+            
     user = session.get("user")
     target = get_userinfo(target_id)
-    rows = get_usersubmissions(target_id)
-    return render_template("user.html", user=user, target=target, rows=rows, admin=admin, perms=True)
+    
+    date_str = request.form.get("date")
+    try:
+        date = datetime.fromisoformat(date_str).date()
+    except (ValueError, TypeError, AttributeError):
+        date = datetime.now(argentina_tz).date()
+
+    today = False
+    date_yesterday = date - timedelta(days=1)
+    date_tomorrow = date + timedelta(days=1)
+
+    if date == datetime.now(argentina_tz).date():
+        today = True
+        date_tomorrow = None
+
+    rows = get_usersubmissions(target_id, date)
+    
+    return render_template(
+        "user.html", 
+        user=user, 
+        target=target, 
+        rows=rows, 
+        admin=admin, 
+        perms=True,
+        date_yesterday=date_yesterday.isoformat(), 
+        date=date.strftime("%d/%m/%Y"), 
+        date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, 
+        today=today
+    )
 
 @app.route("/user")
 @login_required
@@ -354,8 +382,14 @@ def get_userinfo(user_id):
         user = cursor.fetchone()
         return user
     
-def get_usersubmissions(user_id):
+def get_usersubmissions(user_id, date: date):
     with db.get_db() as conn:
+        strf = None
+        if date == datetime.now(argentina_tz).date():
+            strf = "%H:%M"
+        else:
+            strf = "%d/%m/%Y"
+            
         cursor = conn.cursor()
         
         cursor.execute(
@@ -380,8 +414,10 @@ def get_usersubmissions(user_id):
         LEFT JOIN users u
             ON i.id = u.id
         WHERE s.user_id = ?
+        AND s.datetime >= ?
+        AND s.datetime < ?
         ORDER BY s.datetime DESC;
-        """, (user_id,)
+        """, (user_id, date.isoformat(), (date + timedelta(days=1)).isoformat())
         )
         submissions = cursor.fetchall()
         submissions = [dict(row) for row in submissions]
