@@ -132,7 +132,13 @@ def dashboard():
         date_tomorrow = None
 
     submissions = get_dashboardsubmissons(date)
-    return render_template("dashboard.html", user=user, rows=submissions, admin=admin, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
+    intro = get_intro(date)
+
+    assistants = []
+    if intro:
+        assistants = get_assistants(intro["id"])
+
+    return render_template("dashboard.html", user=user, rows=submissions, introrow=intro, introusers=assistants, admin=admin, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
 
 @app.route("/instructor/<int:instructor_id>", methods=["GET", "POST"])
 @login_required
@@ -472,3 +478,50 @@ def get_dashboardsubmissons(date: date):
                 submission["datetime"]
             ).strftime(strf)
         return submissions
+    
+def get_intro(fecha: date):
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+        """
+        SELECT 
+            u.avatar, 
+            u.username AS instructor, 
+            u.id AS instructor_id, 
+            w.done AS status, 
+            w.id,
+            w.hour, 
+            w.date
+        FROM week_introductions w
+        LEFT JOIN users u 
+            ON w.instructor_id = u.id
+        WHERE date = ?
+        """, (fecha.isoformat(),)
+        )
+
+        row = cursor.fetchone()
+        if not row:
+            return None
+        
+        row = dict(row)
+        row["date"] = date.fromisoformat(row["date"])
+
+        return row if row["instructor_id"] else None
+
+def get_assistants(intro_id):
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT
+                u.avatar,
+                u.username,
+                u.id,
+                a.intro_id
+            FROM attendance a
+            LEFT JOIN users u
+                ON a.user_id = u.id
+            WHERE intro_id = ?
+            """, (intro_id,)
+        )
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]

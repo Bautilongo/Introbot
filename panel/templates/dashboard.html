@@ -1,17 +1,9 @@
 {% extends "layout.html" %}
 
 {% block body %}
-<h1>Bienvenido, <span style="font-style: italic; text-decoration: underline; text-underline-offset: 2px">{{
-        user.global_name }}</span></h1>
+<h1>Bienvenido, <span class="welcome-username">{{ user.global_name }}</span></h1>
 
-<div class="section-header">
-    {% if today %}
-    <h3>Orales corregidos por todos los instructores hoy</h3>
-    {% else %}
-    <h3>Orales corregidos por todos los instructores el {{ date }}</h3>
-    {% endif %}
-    <span class="count-badge">{{ rows|length }}</span>
-</div>
+<h3>Estás viendo el día {{ date }}</h3>
 
 <!-- Controles de navegación de fecha -->
 <div class="date-controls">
@@ -47,6 +39,16 @@
     <!-- placeholder para mantener el layout cuando no hay botón > -->
     <div style="width: 32px;"></div>
     {% endif %}
+</div>
+
+
+<div class="section-header">
+    {% if today %}
+    <h3>Orales corregidos por todos los instructores hoy</h3>
+    {% else %}
+    <h3>Orales corregidos por todos los instructores el {{ date }}</h3>
+    {% endif %}
+    <span class="count-badge">{{ rows|length }}</span>
 </div>
 
 <script>
@@ -138,6 +140,123 @@
         container.classList.toggle('open');
         btn.textContent = container.classList.contains('open') ? 'Ocultar motivo' : 'Ver motivo';
     }
+
+    function toggleAssistants(el) {
+        const rowInfo = el.closest('.row-info');
+        const container = rowInfo.querySelector('.assistants-container');
+        if (container.style.maxHeight) {
+            container.style.maxHeight = null;
+        } else {
+            container.style.maxHeight = container.scrollHeight + "px";
+        }
+    }
 </script>
 
+<div class="section-header">
+    {% if today %}
+    <h3>Introducción programada para hoy</h3>
+    {% else %}
+    <h3>Introducción programada para el {{ date }}</h3>
+    {% endif %}
+</div>
+
+<div class="submissions-card"> <!-- Pasar el objeto del instructor como introrow -->
+    {% if introrow %}
+    <div class="submission-row">
+        <!-- pfp del instructor que realizó o realizará la introduccion, a la izquierda del username -->
+        {% if introrow["avatar"] %}
+        <img src="{{ introrow['avatar'] }}" alt="{{ introrow['instructor'] }}" class="row-avatar">
+        {% else %}
+        <div class="row-avatar row-avatar--placeholder"></div>
+        {% endif %}
+
+        <!-- 2 líneas: instructor arriba, assistants abajo -->
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-username">@{{ introrow["instructor"] }}</span>
+                <span class="row-userid">{{ introrow["instructor_id"] }}</span>
+
+                <span class="status-pill status-pill--{{ introrow['status'] }}">{% if introrow["status"] == 1 %}
+                    finalizada {% else %} pendiente {% endif %}</span>
+
+                {% if introrow["status"] == 'failed' and introrow["note"] %}
+                <button class="btn-row btn-note-toggle" onclick="toggleNote(this)">Ver motivo</button>
+                {% endif %}
+            </div>
+            <div class="row-line row-line--secondary">
+                <!-- Stack de avatares interactivo -->
+                {% if introusers %}
+                <div class="avatar-group -space-x-3.5 pr-6 rtl:space-x-reverse cursor-pointer hover:opacity-80 transition-opacity flex items-center"
+                    onclick="toggleAssistants(this)">
+                    {% for assistant in introusers[:4] %}
+                    <div class="avatar border-none">
+                        <div class="w-7 h-7">
+                            {% if assistant.avatar %}
+                            <img src="{{ assistant.avatar }}" alt="{{ assistant.username }}" class="rounded-full" />
+                            {% else %}
+                            <div
+                                class="bg-neutral text-neutral-content w-7 h-7 rounded-full flex items-center justify-center text-[10px]">
+                                ?</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    {% if introusers|length > 4 %}
+                    <div class="avatar placeholder border-none">
+                        <div
+                            class="bg-neutral text-neutral-content w-7 h-7 rounded-full flex items-center justify-center">
+                            <span class="text-[9px] font-bold">+{{ introusers|length - 4 }}</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% else %}
+                <span class="row-label">Sin asistentes registrados</span>
+                {% endif %}
+            </div>
+
+            {% if introusers %}
+            <div class="assistants-container overflow-hidden max-h-0 transition-[max-height] duration-300 ease-in-out">
+                <div class="assistants-inner pt-4 space-y-2">
+                    <div class="text-[0.65rem] font-bold text-primary uppercase tracking-wider mb-2">Asistentes
+                        confirmados</div>
+                    {% for assistant in introusers %}
+                    <div class="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5">
+                        <div class="flex items-center gap-3">
+                            {% if assistant.avatar %}
+                            <img src="{{ assistant.avatar }}" class="w-6 h-6 rounded-full border border-white/10"
+                                alt="">
+                            {% else %}
+                            <div class="w-6 h-6 rounded-full bg-neutral flex items-center justify-center text-[8px]">?
+                            </div>
+                            {% endif %}
+                            <div class="flex flex-col">
+                                <span class="discord-mention text-[11px] w-fit">@{{ assistant.username }}</span>
+                                <span class="row-userid mt-0.5" style="font-size: 0.65rem; color: var(--text-muted);">{{
+                                    assistant.id }}</span>
+                            </div>
+                        </div>
+                        <button onclick="window.location.href='/user/{{ assistant.id }}'" class="btn-row"
+                            style="padding: 4px 10px; font-size: 0.7rem; border-color: rgba(255, 255, 255, 0.15);">Ver
+                            usuario</button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="row-actions">
+            <span class="row-time">{{ introrow["hour"] }}</span>
+            {% if admin %}
+            <button onclick="window.location.href='/instructor/{{ introrow.instructor_id }}'" class="btn-row">Ver
+                instructor</button>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">No hay una introducción registrada para hoy.</div>
+    {% endif %}
+</div>
 {% endblock %}

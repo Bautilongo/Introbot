@@ -68,7 +68,7 @@ class MyClient(discord.Client):
     async def setup_hook(self):
 
         # Registrar comandos
-        for cmd in get_orales_commands():
+        for cmd in get_orales_commands(self):
             self.tree.add_command(cmd, guild=GUILD)
 
         for cmd in get_intro_commands(self):
@@ -89,7 +89,7 @@ class MyClient(discord.Client):
             message_id = week["message_id"]
 
 
-            view = IntroClaimView(start_date, end_date)
+            view = IntroClaimView(start_date, end_date, self)
             self.add_view(view, message_id=message_id)
 
         # Sincronizar slash commands
