@@ -407,3 +407,22 @@ def update_instructors():
             )
             WHERE id IN (SELECT id FROM users)
         """)
+
+def toggle_attendance(user_id, intro_id) -> bool: # Devuelve True si se eliminó, False si se insertó
+    with get_db() as conn:
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            DELETE FROM attendance
+            WHERE user_id = ? AND intro_id = ?
+        """, (user_id, intro_id))
+
+        if cursor.rowcount == 1:
+            return True  # estaba confirmado, ahora se removió
+
+        cursor.execute("""
+            INSERT INTO attendance (user_id, intro_id)
+            VALUES (?, ?)
+        """, (user_id, intro_id))
+
+        return False  # ahora se confirmó

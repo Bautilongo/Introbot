@@ -10,6 +10,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
         rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            corePlugins: {
+                preflight: false,
+            }
+        }
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.7.2/dist/full.min.css" rel="stylesheet" type="text/css" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     {% block head %}{% endblock %}
 </head>
@@ -38,7 +47,7 @@
                 {% if user %}
                 <div class="profile-wrapper" id="profileWrapper">
                     <img src="https://cdn.discordapp.com/avatars/{{ user.id }}/{{ user.avatar }}.png"
-                        alt="{{ user.username }}" class="avatar" id="avatarBtn" onclick="toggleDropdown()">
+                        alt="{{ user.username }}" class="nav-avatar" id="avatarBtn" onclick="toggleDropdown()">
                     <div class="dropdown" id="dropdown">
                         <span class="dropdown-username">{{ user.username }}</span>
                         <a href="/logout" class="dropdown-item logout">Cerrar sesión</a>

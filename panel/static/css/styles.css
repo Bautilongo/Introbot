@@ -58,6 +58,21 @@ a {
 /* =========================================
    Navbar — Dynamic Island style
    ========================================= */
+/* Fix Tailwind Preflight fatness */
+img {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+button {
+    color: inherit;
+    line-height: inherit;
+}
+
+a {
+    line-height: inherit;
+}
+
 .nav-wrapper {
     position: fixed;
     top: 18px;
@@ -75,6 +90,8 @@ a {
     justify-content: space-between;
     gap: 8px;
     padding: 10px 10px 10px 28px;
+    height: 60px;
+    /* Force consistent height */
     background: var(--pill);
     border: 1px solid var(--pill-border);
     border-radius: var(--radius-pill);
@@ -94,7 +111,8 @@ a {
 }
 
 .nav-link {
-    padding: 11px 20px;
+    padding: 0 20px;
+    height: 38px;
     border-radius: var(--radius-pill);
     font-size: 1.05rem;
     font-weight: 500;
@@ -108,6 +126,8 @@ a {
     font-family: var(--font);
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    line-height: 1;
 }
 
 .nav-link:hover {
@@ -364,7 +384,7 @@ a {
     position: relative;
 }
 
-.avatar {
+.nav-avatar {
     width: 40px;
     height: 40px;
     border-radius: 50%;
@@ -372,10 +392,11 @@ a {
     border: 1.5px solid var(--pill-border);
     object-fit: cover;
     transition: border-color var(--transition), transform var(--transition);
-    display: block;
+    display: inline-block;
+    vertical-align: middle;
 }
 
-.avatar:hover {
+.nav-avatar:hover {
     border-color: var(--text-muted);
     transform: scale(1.06);
 }
@@ -461,6 +482,12 @@ h1 {
     letter-spacing: -0.03em;
     color: var(--text-primary);
     margin-bottom: 6px;
+}
+
+.welcome-username {
+    font-style: italic;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 h2 {
@@ -850,6 +877,17 @@ p {
 .status-pill--unknown {
     background: rgba(255, 255, 255, 0.05);
     color: var(--text-muted);
+}
+
+.status-pill--1 {
+    background: rgba(88, 101, 242, 0.15);
+    color: var(--accent);
+}
+
+.status-pill--0 {
+    background: rgba(114, 137, 218, 0.1);
+    color: #7289da;
+    border: 1px solid rgba(114, 137, 218, 0.2);
 }
 
 /* Collapsible Note Styles with Smooth Transition */

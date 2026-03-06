@@ -17,6 +17,7 @@ INTRO_PANEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
 
 # === Funciones de base de datos ===
 from .. import db
+from bot.events.intro import intro_event
 
 # === Configuración de zona horaria (Argentina) ===
 argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
@@ -102,12 +103,13 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
 # Componente: View para claimear las intros mediante botones
 # ================================
 class IntroClaimView(discord.ui.View):
-    def __init__(self, start_date, end_date):
+    def __init__(self, start_date, end_date, Client):
         super().__init__(timeout=None)
         db_occupied_days = db.get_occupied_days() 
         self.occupied_days = db_occupied_days if db_occupied_days is not None else []
         self.start = start_date
         self.end = end_date
+        self.Client = Client
         occupied_days_dates = []
         for day in self.occupied_days:
             occupied_days_dates.append(day["date"])
@@ -165,6 +167,7 @@ class IntroClaimView(discord.ui.View):
                         if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
                             item.style = discord.ButtonStyle.secondary
                             item.callback = self.make_unactive_callback(date_value, instructor_id, claim_id)
+                            await intro_event(self.Client)
                     
 
                     await modal_interaction.message.edit(embed=build_intros_embed(self.start, self.end), view=self)
@@ -186,6 +189,7 @@ class IntroClaimView(discord.ui.View):
                     if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
                         item.style = discord.ButtonStyle.success
                         item.callback = self.make_active_callback(date_value)
+                        await intro_event(self.Client)
                 await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
                 await interaction.followup.send(f'`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}', ephemeral=True)
         return callback
@@ -328,7 +332,7 @@ def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
                 )
     return embed
 
-def get_orales_commands() -> app_commands.Command:
+def get_orales_commands(client) -> app_commands.Command:
     @app_commands.command(name="orales", description="Ver y editar los orales corregidos por fecha")
     @app_commands.checks.has_permissions(kick_members=True)
     @app_commands.describe(fecha="Fecha en formato YYYY-MM-DD (opcional, por defecto hoy)")
@@ -527,7 +531,7 @@ def get_orales_commands() -> app_commands.Command:
             try:
                 msg = await channel.send(embed=embed)
                 db.create_new_week(start_date, end_date, msg.id)
-                view = IntroClaimView(start_date, end_date)
+                view = IntroClaimView(start_date, end_date, client)
                 await msg.edit(view=view)
                 await interaction.followup.send("`✅` Se iniciaron las opos correctamente", ephemeral=True)
             except ValueError as e:
