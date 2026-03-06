@@ -255,7 +255,6 @@ def dashboard_data():
         return jsonify([])
 
     results = []
-
     with db.get_db() as conn:
         # Buscar como usuario
         cursor = conn.execute(
@@ -263,10 +262,11 @@ def dashboard_data():
             (user_input,)
         )
         user = cursor.fetchone()
+        print(user)
         if user:
             results.append({
                 "type": "user",
-                "id": user["id"],
+                "id": str(user["id"]),
                 "username": user["username"],
                 "avatar": user["avatar"]
             })
@@ -280,7 +280,7 @@ def dashboard_data():
         if instructor:
             results.append({
                 "type": "instructor",
-                "id": instructor["id"],
+                "id": str(instructor["id"]),
                 "username": instructor["username"],
                 "avatar":  instructor["avatar"]
             })
@@ -386,6 +386,7 @@ def get_userinfo(user_id):
             """, (user_id,)
         )
         user = cursor.fetchone()
+        print(user)
         return user
     
 def get_usersubmissions(user_id, date: date):
