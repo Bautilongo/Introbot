@@ -151,6 +151,7 @@ CREATE TABLE week_introductions (
     instructor_id INTEGER,
     done INTEGER DEFAULT 0,
     hour TEXT,
+    message_id INTEGER,
     UNIQUE(week_id, date),
     FOREIGN KEY(week_id) REFERENCES weeks(id)
 );
@@ -163,5 +164,10 @@ CREATE TABLE instructors (
         id INTEGER PRIMARY KEY,
         minimum INTEGER NOT NULL DEFAULT 0,
         username TEXT NOT NULL
+);
+CREATE TABLE attendance (
+        intro_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        PRIMARY KEY(intro_id, user_id)
 );
 ```
