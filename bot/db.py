@@ -78,7 +78,7 @@ def oral_pass(user_id: int, instructor_id: int):
 
             if result:
                 cursor.execute(
-                    "UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?",
+                    "UPDATE daily_counts SET count = ?, edited = 0 WHERE instructor_id = ? AND date = ?",
                     (nueva_cantidad, instructor_id, now.date().isoformat())
                 )
             else:
@@ -131,7 +131,7 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
 
             if result:
                 cursor.execute(
-                    "UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?",
+                    "UPDATE daily_counts SET count = ?, edited = 0 WHERE instructor_id = ? AND date = ?",
                     (nueva_cantidad, instructor_id, now.date().isoformat())
                 )
             else:
