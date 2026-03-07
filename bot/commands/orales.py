@@ -2,7 +2,7 @@
 import discord
 from discord import app_commands
 from discord.ui import Button, View, Modal, TextInput
-from datetime import datetime, timedelta, time
+from datetime import datetime, timedelta, time, date
 from typing import Optional
 from dotenv import load_dotenv
 import os
@@ -47,6 +47,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
         super().__init__()
         self.user = user
         self.date_str = date_str
+        self.date_display = date.fromisoformat(date_str).strftime("%d/%m")
         self.parent_view = parent_view
 
         # Campo de texto para ingresar la cantidad nueva
@@ -76,7 +77,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                     color=discord.Color.orange()
                 )
                 log_embed.add_field(name="Usuario", value=self.user.mention, inline=True)
-                log_embed.add_field(name="Fecha", value=self.date_str, inline=True)
+                log_embed.add_field(name="Fecha", value=self.date_display, inline=True)
                 log_embed.add_field(name="Nueva cantidad", value=str(daily_count), inline=True)
                 log_embed.set_footer(text=f"Editado por {interaction.user}", icon_url=interaction.user.display_avatar.url)
                 await cmd_channel.send(embed=log_embed)
@@ -87,7 +88,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 miembros_permisos = self.parent_view.miembros_permisos
                 data_dia = {}
                 for miembro in miembros_permisos:
-                    count = db.db.get_daily_count(miembro.id, self.date_str)
+                    count = db.get_daily_count(miembro.id, date.fromisoformat(self.date_str))
                     if count > 0:
                         data_dia[str(miembro.id)] = count
                 embed = build_orales_embed(self.date_str, data_dia, interaction, edit_mode=True)
@@ -281,7 +282,7 @@ class FechaNavButton(Button):
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = db.get_daily_count(miembro.id, fecha_str)
+            count = db.get_daily_count(miembro.id, date.fromisoformat(fecha_str))
             if count > 0:
                 data_dia[str(miembro.id)] = count
         embed = build_orales_embed(nueva_fecha, data_dia, interaction, edit_mode=False)
@@ -400,7 +401,7 @@ def get_orales_commands(client) -> app_commands.Command:
         try:
             db.oral_pass(uid, instructor_id)
             # Contar y actualizar la cantidad de orales corregidos por el instructor ese día
-            daily_count = db.get_daily_count(instructor_id, now.date())
+            daily_count = db.get_daily_count(instructor_id, datetime.now(argentina_tz).date())
 
             # Enviar el corregido al canal de logs
             if log_channel:
@@ -470,7 +471,7 @@ def get_orales_commands(client) -> app_commands.Command:
             db.oral_fail(uid, instructor_id, now, note)
 
             # Obtener la cantidad actualizada
-            daily_count = db.get_daily_count(instructor_id, now.date())
+            daily_count = db.get_daily_count(instructor_id, datetime.now(argentina_tz).date())
 
             # Enviar el corregido al canal de logs
             if log_channel:
@@ -610,7 +611,7 @@ def get_orales_commands(client) -> app_commands.Command:
         while current_date <= end_date and current_date <= today:
             fecha_str = current_date.strftime("%Y-%m-%d")
             
-            count = db.get_daily_count(user.id, fecha_str)
+            count = db.get_daily_count(user.id, date.fromisoformat(fecha_str))
 
             embed.add_field(
                 name=fecha_str,

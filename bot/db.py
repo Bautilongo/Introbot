@@ -19,7 +19,7 @@ def get_db():
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
-def get_daily_count(instructor_id: int, fecha: datetime):
+def get_daily_count(instructor_id: int, fecha: date):
     fecha = fecha.isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
@@ -164,7 +164,7 @@ def get_current_week():
 def add_oral(instructor_id: int, fecha):  
     # Sumar 1 oral corregido para el instructor
     fecha_str = str(fecha)
-    current_count = get_daily_count(instructor_id, fecha_str)
+    current_count = get_daily_count(instructor_id, date.fromisoformat(fecha_str))
     set_daily_count(instructor_id, current_count + 1, fecha_str)
 
 def already_sat_this_week_set(user_id: int, flag: bool):
