@@ -309,7 +309,7 @@ class ExitEditModeButton(Button):
         await interaction.response.edit_message(embed=embed, view=new_view)
 
 def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
-    fecha_str = str(fecha)
+    fecha_str = fecha.strftime("%d/%m")
     if not data_dia:
         desc = "Ningún ayudante corrigió orales en esta fecha."
     elif edit_mode:
