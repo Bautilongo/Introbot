@@ -332,6 +332,10 @@ def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
                 )
     return embed
 
+#
+# /orales
+# 
+
 def get_orales_commands(client) -> app_commands.Command:
     @app_commands.command(name="orales", description="Ver y editar los orales corregidos por fecha")
     @app_commands.checks.has_permissions(kick_members=True)
@@ -359,7 +363,7 @@ def get_orales_commands(client) -> app_commands.Command:
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = db.get_daily_count(miembro.id, fecha_str)
+            count = db.get_daily_count(miembro.id, fecha)
             if count > 0:
                 data_dia[str(miembro.id)] = count
 
