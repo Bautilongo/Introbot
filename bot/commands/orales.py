@@ -356,14 +356,13 @@ def get_orales_commands(client) -> app_commands.Command:
             await interaction.followup.send("`❌` No puedes consultar orales de una fecha futura.", ephemeral=True)
             return
 
-        fecha_str = str(fecha_consulta)
         miembros_permisos = [
             m for m in interaction.guild.members
             if m.guild_permissions.kick_members and not m.bot
         ]
         data_dia = {}
         for miembro in miembros_permisos:
-            count = db.get_daily_count(miembro.id, fecha)
+            count = db.get_daily_count(miembro.id, fecha_consulta)
             if count > 0:
                 data_dia[str(miembro.id)] = count
 
