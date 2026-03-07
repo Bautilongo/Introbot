@@ -526,7 +526,9 @@ def get_orales_commands(client) -> app_commands.Command:
             await interaction.followup.send("`❌` La fecha de final no puede ser anterior a la de inicio")
             return
 
-        if channel:
+        overlaps = db.overlaps_week(start_date, end_date)
+
+        if channel and not overlaps:
             embed = build_intros_embed(start_date, end_date)
             try:
                 msg = await channel.send(embed=embed)
@@ -534,8 +536,14 @@ def get_orales_commands(client) -> app_commands.Command:
                 view = IntroClaimView(start_date, end_date, client)
                 await msg.edit(view=view)
                 await interaction.followup.send("`✅` Se iniciaron las opos correctamente", ephemeral=True)
+                return
             except ValueError as e:
                 await interaction.followup.send(f"`❌` No pudieron iniciarse las opos: {e}", ephemeral=True)
+                return
+        elif overlaps:
+            await interaction.followup.send(f"`❌` No pudieron iniciarse las opos: la semana indicada se superpone con una semana existente")
+        elif not channel:
+            await interaction.followup.send(f"`❌` No pudieron inciarse las opos: no se pudo obtener el canal del panel de intros")
             
 
 # ================================
