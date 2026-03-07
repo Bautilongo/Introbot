@@ -74,9 +74,6 @@ async def intro_event(client):
         print("YA SE MANDO EL MENSAJE")
         return
 
-async def panel_event():
-
-
 #
 # FUNCION DE LOOP
 #
