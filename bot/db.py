@@ -201,17 +201,6 @@ def create_new_week(start_date: str, end_date: str, message_id: int):
     with get_db() as conn:
         cursor = conn.cursor()
 
-        # Verificar si alguna semana existente se superpone
-        cursor.execute("SELECT id, date_start, date_end FROM weeks")
-        for row in cursor.fetchall():
-            existing_start = datetime.strptime(row["date_start"], "%Y-%m-%d").date()
-            existing_end = datetime.strptime(row["date_end"], "%Y-%m-%d").date()
-            # Si hay superposición
-            if not (end_date < existing_start or start_date > existing_end):
-                # cursor.execute("PRAGMA database_list;")
-                # print(cursor.fetchall())
-                raise ValueError(f"La nueva semana se superpone con la semana existente {row['id']}")
-
         # Desactivar semana actual y reiniciar gente que rindió
         cursor.execute("UPDATE weeks SET current = 0 WHERE current = 1")
         cursor.execute("UPDATE sat_this_week SET sat = 0 WHERE sat = 1")
@@ -426,3 +415,18 @@ def toggle_attendance(user_id, intro_id) -> bool: # Devuelve True si se eliminó
         """, (user_id, intro_id))
 
         return False  # ahora se confirmó
+    
+def overlaps_week(start_date: date, end_date: date):
+    with sqlite3 as conn:
+        cursor = conn.cursor()
+        # Verificar si alguna semana existente se superpone
+        cursor.execute("SELECT id, date_start, date_end FROM weeks")
+        for row in cursor.fetchall():
+            existing_start = datetime.strptime(row["date_start"], "%Y-%m-%d").date()
+            existing_end = datetime.strptime(row["date_end"], "%Y-%m-%d").date()
+            # Si hay superposición
+            if not (end_date < existing_start or start_date > existing_end):
+                # cursor.execute("PRAGMA database_list;")
+                # print(cursor.fetchall())
+                return True
+            return False
