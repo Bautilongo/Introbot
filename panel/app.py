@@ -96,6 +96,10 @@ def callback():
     session["user"] = user_req.json()
     session["access_token"] = access_token
 
+    perms = get_guild_permissions(access_token)
+
+    session["perms"] = perms # cachear permisos en la session para no tener que pedirlos a cada rato
+
     # Redirigir a la URL que pidió originalmente
     next_url = session.pop("next", None)  # pop borra la clave de la sesión
     if next_url:
@@ -108,7 +112,7 @@ def dashboard():
     user = session.get("user")
     token = session.get("access_token")
     admin = False
-    perms = get_guild_permissions(token)
+    perms = session.get("perms")
 
     if perms is not None:
         if has_permission(perms, BAN_MEMBERS):
@@ -147,7 +151,7 @@ def instructor(instructor_id):
     token = session.get("access_token")
     user_id = user["id"]
     instructor = get_userinfo(instructor_id)
-    perms = get_guild_permissions(token)
+    perms = session.get("perms")
     kickmembers = has_permission(perms, KICK_MEMBERS)
     banmembers = has_permission(perms, BAN_MEMBERS)
 
@@ -185,9 +189,8 @@ def selfinstructor():
 @app.route("/user/<target_id>", methods=["GET", "POST"])
 @login_required
 def user_view(target_id):
-    token = session.get("access_token")
     admin = False
-    perms = get_guild_permissions(token)
+    perms = session.get("perms")
     if perms is not None:
         if has_permission(perms, BAN_MEMBERS):
             admin = True
