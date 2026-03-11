@@ -93,7 +93,7 @@ def get_intro_commands(client: discord.Client):
             if not m.bot and not m.guild_permissions.kick_members
         }
 
-        now = discord.utils.utcnow().astimezone(argentina_tz)
+        now = datetime.now(argentina_tz)
         messages = [m async for m in steam_channel.history(after=now - timedelta(days=7))]
         senders = {m.author.id for m in messages}
         missing = [m for uid, m in members.items() if uid not in senders]
@@ -121,7 +121,7 @@ def get_intro_commands(client: discord.Client):
         # Guardar la sesión de intro activa
         current_intro = {
             "message": msg,
-            "start_time": datetime.now(timezone.utc)
+            "start_time": datetime.now(argentina_tz)
         }
 
         await interaction.followup.send("Introducción iniciada y canal cerrado.", ephemeral=True)
@@ -153,6 +153,8 @@ def get_intro_commands(client: discord.Client):
             await interaction.followup.send("No hay introducción en curso.", ephemeral=True)
             return
 
+
+
         # Reabro el canal de voz
         voice_channel = discord.utils.get(interaction.guild.voice_channels, id=INTRO_CHANNEL_ID)
         role = discord.utils.get(interaction.guild.roles, id=INTRO_ROLE_ID)
@@ -162,7 +164,7 @@ def get_intro_commands(client: discord.Client):
         await voice_channel.set_permissions(role, overwrite=overwrite)
 
         # Calculo la duración
-        end_time = datetime.utcnow().replace(tzinfo=timezone.utc)
+        end_time = datetime.now(argentina_tz)
         duration = end_time - current_intro["start_time"]
         h, rem = divmod(int(duration.total_seconds()), 3600)
         m, s = divmod(rem, 60)
