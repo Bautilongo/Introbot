@@ -92,7 +92,7 @@ def setup_intro_event(client):
 
 def check_time() -> bool:
     current_time = datetime.now(ARG_TZ).time()
-    return current_time >= time(00, 0)
+    return current_time >= time(16, 0)
 
 def check_today_occupied(days): # Devuelve la información de la introducción o None si no está registrada
     if not days:
