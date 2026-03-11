@@ -312,7 +312,7 @@ def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SO
             return None
         cursor.execute(
             """
-            SELECT date, instructor_id, id, hour, done
+            SELECT date, instructor_id, id, hour, done, announced
             FROM week_introductions
             WHERE week_id = ?
             AND instructor_id IS NOT NULL

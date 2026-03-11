@@ -149,6 +149,7 @@ CREATE TABLE week_introductions (
     week_id INTEGER NOT NULL,
     date TEXT NOT NULL,
     instructor_id INTEGER,
+    announced INTEGER DEFAULT 0,
     done INTEGER DEFAULT 0,
     hour TEXT,
     message_id INTEGER,
