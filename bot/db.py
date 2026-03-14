@@ -45,9 +45,6 @@ def oral_pass(user_id: int, instructor_id: int):
             # ---------------------------
             # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
             # ---------------------------
-            if already_sat_this_week(user_id):
-                raise ValueError("No se puede aprobar: el usuario ya rindió en estas oposiciones.")
-
             row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
             currentweekid = row[0] if row else None
             if currentweekid is None:
@@ -98,9 +95,6 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
             # ---------------------------
             # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
             # ---------------------------
-            if already_sat_this_week(user_id):
-                raise ValueError("No se puede desaprobar: el usuario ya rindió en estas oposiciones.")
-
             row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
             currentweekid = row[0] if row else None
             if currentweekid is None:
@@ -167,29 +161,7 @@ def add_oral(instructor_id: int, fecha):
     current_count = get_daily_count(instructor_id, date.fromisoformat(fecha_str))
     set_daily_count(instructor_id, current_count + 1, fecha_str)
 
-def already_sat_this_week_set(user_id: int, flag: bool):
-
-    flag_int = int(flag)
-
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-        INSERT INTO sat_this_week (user_id, sat)
-        VALUES (?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET sat=excluded.sat
-        """, (user_id, flag_int))
-
-def already_sat_this_week(user_id: int) -> bool:
-
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("SELECT sat FROM sat_this_week WHERE user_id = ?", (user_id,))
-        row = cursor.fetchone()
-        if not row:
-            return False
-        return bool(row[0])
-
-def create_new_week(start_date: str, end_date: str, message_id: int):
+def create_new_week(start_date: date, end_date: date, message_id: int, kind: int):
     """
     Setea una nueva semana en la tabla weeks.
     start, end: strings en formato 'YYYY-MM-DD'
@@ -197,18 +169,17 @@ def create_new_week(start_date: str, end_date: str, message_id: int):
     
     if end_date < start_date:
         raise ValueError("La fecha de fin no puede ser anterior a la de inicio")
+    
+    if start_date < datetime.now(argentina_tz).date():
+        raise ValueError("La fecha de inicio no puede ser anterior a la fecha de hoy")
 
     with get_db() as conn:
         cursor = conn.cursor()
 
-        # Desactivar semana actual y reiniciar gente que rindió
-        cursor.execute("UPDATE weeks SET current = 0 WHERE current = 1")
-        cursor.execute("UPDATE sat_this_week SET sat = 0 WHERE sat = 1")
-
         # Insertar la nueva semana
         cursor.execute(
-            "INSERT INTO weeks (date_start, date_end, message_id) VALUES (?, ?, ?)",
-            (start_date.isoformat(), end_date.isoformat(), message_id) # .isoformat() devuelve lo mismo que str() pero de manera más clara
+            "INSERT INTO weeks (date_start, date_end, kind, message_id) VALUES (?, ?, ?, ?)",
+            (start_date.isoformat(), end_date.isoformat(), kind, message_id) # .isoformat() devuelve lo mismo que str() pero de manera más clara
         )
 
         week_id = cursor.lastrowid
@@ -221,6 +192,14 @@ def create_new_week(start_date: str, end_date: str, message_id: int):
                 (week_id, current_day)
             )
             current_day = current_day + timedelta(days=1)
+
+def end_week(id):
+    with get_db() as conn:
+        cursor = conn.cursor()
+
+        # Desactivar semana actual
+        cursor.execute("UPDATE weeks SET current = 0 WHERE current = 1")
+
 
 def register_instructor(instructor_id, minimum, username):
     with get_db() as conn:
@@ -312,7 +291,7 @@ def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SO
             return None
         cursor.execute(
             """
-            SELECT date, instructor_id, id, hour, done
+            SELECT date, instructor_id, id, hour, done, announced
             FROM week_introductions
             WHERE week_id = ?
             AND instructor_id IS NOT NULL
@@ -417,7 +396,7 @@ def toggle_attendance(user_id, intro_id) -> bool: # Devuelve True si se eliminó
         return False  # ahora se confirmó
     
 def overlaps_week(start_date: date, end_date: date):
-    with sqlite3 as conn:
+    with get_db() as conn:
         cursor = conn.cursor()
         # Verificar si alguna semana existente se superpone
         cursor.execute("SELECT id, date_start, date_end FROM weeks")
@@ -430,3 +409,47 @@ def overlaps_week(start_date: date, end_date: date):
                 # print(cursor.fetchall())
                 return True
             return False
+
+def get_instructors_week(week):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        SELECT
+            i.id,
+            i.username,
+            i.minimum,
+            d.date,
+            d.count,
+            d.edited
+        FROM instructors i
+        LEFT JOIN daily_counts d
+            ON d.instructor_id = i.id
+            AND d.date >= ?
+            AND d.date <= ?
+        """, (week["date_start"], week["date_end"]))
+
+        rows = cursor.fetchall()
+
+    result = {}
+
+    for row in rows:
+        iid = row["id"]
+
+        if iid not in result:
+            result[iid] = {
+                "instructor": {
+                    "id": row["id"],
+                    "username": row["username"],
+                    "minimum": row["minimum"],
+                },
+                "counts": []
+            }
+
+        if row["date"] is not None:
+            result[iid]["counts"].append({
+                "date": row["date"],
+                "count": row["count"],
+                "edited": row["edited"]
+            })
+
+    return list(result.values())

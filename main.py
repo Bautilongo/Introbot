@@ -35,11 +35,13 @@ if missing:
 
 # === Módulos del proyecto ===
 from bot import db  # funciones para manejar la base de datos sqlite3
-from bot.commands.orales import get_orales_commands, IntroClaimView
+from bot.commands.orales import get_orales_commands
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
 from bot.events.intro import setup_intro_event
+from bot.events.date import setup_date_event
+from bot.events.week import IntroClaimView
 
 # === Configuración de zona horaria ===
 # Necesario para que todo use hora de Argentina (evito errores de UTC)
@@ -106,6 +108,7 @@ async def on_ready():
     heartbeat_check.start()  # arrancar el loop del heartbeat
     update_users_db.start()
     setup_intro_event(client)
+    setup_date_event(client)
 
 # === Heartbeat loop ===
 # Envia 💗 cada 5 minutos en un canal para que no timeoutee la API de discord

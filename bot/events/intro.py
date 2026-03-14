@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, time, date
 import asyncio
 import pytz
 from dotenv import load_dotenv
+from zoneinfo import ZoneInfo
 import os
 
 from .. import db
@@ -16,7 +17,7 @@ INTRO_PANEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
 INTRO_ROLE_ID = int(os.getenv("INTRO_ROLE_ID"))
 ANNOUNCES_CHANNEL_ID = int(os.getenv("ANNOUNCES_CHANNEL_ID"))
 
-ARG_TZ = pytz.timezone("America/Argentina/Buenos_Aires")
+ARG_TZ = ZoneInfo("America/Argentina/Buenos_Aires")
 
 def build_intro_announce(intro_role, instructor_id, date, hour, last_day): # Permite construir el mensaje que se envía a anuncios
 
@@ -45,7 +46,7 @@ async def intro_event(client):
         return
     t = check_time() 
     today_occupied = check_today_occupied(occupied_days)
-    done = check_today_done(occupied_days)
+    done = check_today_announced(occupied_days)
 
     if t and today_occupied is None and not done: # Si pasaron las 16hs y no se registró ninguna introducción,
         # Se manda un mensaje al general etiquetando a todos los instructores
@@ -69,7 +70,7 @@ async def intro_event(client):
             message = await announces.send(build_intro_announce(role, today_occupied["instructor_id"], date.fromisoformat(today_occupied["date"]), today_occupied["hour"], check_last_day(today_occupied["id"])))
             view = ConfirmAssistance(today_occupied["id"])
             await message.edit(view=view)
-            set_today_done(message.id, today_occupied["id"]) # registra en la db que esa introducción ya se realizó (aunque no, pero ya no hay que mandar el anuncio otra vez), y el mensaje
+            set_today_announced(message.id, today_occupied["id"]) # registra en la db que esa introducción ya se realizó (aunque no, pero ya no hay que mandar el anuncio otra vez), y el mensaje
     elif done:
         print("YA SE MANDO EL MENSAJE")
         return
@@ -103,20 +104,20 @@ def check_today_occupied(days): # Devuelve la información de la introducción o
             return day if day["hour"] and day["instructor_id"] else None
     return None
     
-def check_today_done(days) -> bool: # Devuelve True o False si ya se hizo la intro de hoy
+def check_today_announced(days) -> bool: # Devuelve True o False si ya se hizo la intro de hoy
     today = datetime.now(ARG_TZ).date()
     for day in days:
         if date.fromisoformat(day["date"]) == today:
-            return day["done"] == 1
+            return day["announced"] == 1
     return False
             
-def set_today_done(message_id, day): # Permite setear como completada la intro de hoy, y guardar el id del mensaje de anuncio
+def set_today_announced(message_id, day): # Permite setear como completada la intro de hoy, y guardar el id del mensaje de anuncio
     with db.get_db() as conn:
         cursor = conn.cursor()
         cursor.execute(
             """
             UPDATE week_introductions
-            SET done = 1, message_id = ?
+            SET announced = 1, message_id = ?
             WHERE id = ?
             """, (message_id, day,)
         )
