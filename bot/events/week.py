@@ -149,8 +149,6 @@ def build_intros_embed(start_date, end_date):
     if occupied_days is None:
         occupied_days = []
     occupied_days_dict = {day["date"]: day for day in occupied_days}  # para acceso rápido por fecha
-    for day in occupied_days:
-        print(day["date"], day["instructor_id"], day["id"], day["hour"])
 
     current_date = start_date
     while current_date <= end_date:

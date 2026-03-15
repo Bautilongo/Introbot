@@ -3,11 +3,16 @@ import discord
 from datetime import datetime, date, time, timedelta
 import asyncio
 from zoneinfo import ZoneInfo
+from dotenv import load_dotenv
+import os
 
 from .. import db
 from bot.events.week import opos
 
 argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
+
+load_dotenv()
+LOGS_CHANNEL_ID = int(os.getenv("LOGS_CHANNEL_ID"))
 
 #
 # Task que se ejecuta siempre comprobando la fecha cuando se hacen las 00
@@ -26,26 +31,50 @@ def setup_date_event(client):
         # Las semanas son 01-07, 12-19, 24-28 y se devuelven como ["kind"] = 0, 1 o 2
         week = week_info(date_)
 
+        week_ranges = [[1, 2, 3, 4, 5, 6, 7], [12, 13, 14, 15, 16, 17, 18, 19], [24, 25, 26, 27, 28]]
+
         # Si la semana existe:
         if week:
+            start_day = date.fromisoformat(week["date_start"]).day
+            end_day = date.fromisoformat(week["date_end"]).day
+            # Variable para saber si la los días de inicio y fin están en week_ranges,
+            # o sea la semana está bien creada
+            range_ = next((i for i, r in enumerate(week_ranges) if start_day and end_day in r), None)
+
             if date.fromisoformat(week["date_end"]) < date_:
                 # Terminar la semana
                 db.end_week(week["id"])
-            
-        else:
-            week_ranges = [[1, 2, 3, 4, 5, 6, 7], [12, 13, 14, 15, 16, 17, 18, 19], [24, 25, 26, 27, 28]]
-            range_ = next((i for i, r in enumerate(week_ranges) if date_.day in r), None)
 
-            if not range:
+            elif not range_:
+                channel = client.get_channel(LOGS_CHANNEL_ID)
+                if not channel:
+                    channel = client.fetch_channel(LOGS_CHANNEL_ID)
+                await channel.send("`❌` La semana actual está mal construida")
+
+        # Si la semana no existe:  
+        else:
+            # range_ para saber si deberíamos estar en una semana, y en qué periodo estamos
+            range_ = next((i for i, r in enumerate(week_ranges) if date_.day in r), None)
+            if not range_:
                 return
             
-            week_durations = {0: 7, 1: 8, 2: 5}
-            duration = week_durations[range_]
+            # Rangos de días de cada semana del periodo actual
+            week_durations = [[1, 7], [12, 19], [24, 28]]
 
-            end_date = date_ + timedelta(days=duration)
-            await opos(date_, end_date, client, range_)
+            # TODO: evitar que se cree una semana incorrecta si la función se ejecuta
+            # cuando no es el primer día del periodo
+
+            # Construir fechas de inicio y fin usando el mes y año actuales
+            year, month = date_.year, date_.month
+            start_day, end_day = week_durations[range_]
+
+            start_date = date(year, month, start_day)
+            end_date = date(year, month, end_day)
+
+            await opos(start_date, end_date, client, range_)
             
 
+    # Simplemente un decorador que espera que el bot se inicie antes de que se ejecute todo
     @date_event.before_loop
     async def before_event():
        await client.wait_until_ready()
