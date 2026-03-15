@@ -166,12 +166,12 @@ def create_new_week(start_date: date, end_date: date, message_id: int, kind: int
     Setea una nueva semana en la tabla weeks.
     start, end: strings en formato 'YYYY-MM-DD'
     """
-    
+
     if end_date < start_date:
         raise ValueError("La fecha de fin no puede ser anterior a la de inicio")
     
-    if start_date < datetime.now(argentina_tz).date():
-        raise ValueError("La fecha de inicio no puede ser anterior a la fecha de hoy")
+    # if start_date < datetime.now(argentina_tz).date():
+    #     raise ValueError("La fecha de inicio no puede ser anterior a la fecha de hoy")
 
     with get_db() as conn:
         cursor = conn.cursor()
