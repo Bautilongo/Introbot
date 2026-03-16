@@ -48,15 +48,17 @@ def login_required(f):
             # Guardar la URL solicitada
             session["next"] = request.full_path
             return redirect(url_for("login"))
-        if not session.get("perms") or not has_permission(session.get("perms"), KICK_MEMBERS):
-            return redirect(url_for("login"))
+        print(session.get("perms"))
+        print(has_permission(session.get("perms"), KICK_MEMBERS))
+        if not session.get("kick_members") and not session.get("ban_members"):
+            return redirect(url_for("index"))
         return f(*args, **kwargs)
     return decorated
 
 @app.route("/")
 def index():
     user = session.get("user")
-    return render_template("index.html", user=user)
+    return render_template("index.html", user=user, notinstructor=True)
 
 @app.route("/login")
 def login():
@@ -100,7 +102,8 @@ def callback():
 
     perms = get_guild_permissions(access_token)
 
-    session["perms"] = perms # cachear permisos en la session para no tener que pedirlos a cada rato
+    session["kick_members"] = has_permission(perms, KICK_MEMBERS) # cachear permisos en la session para no tener que pedirlos a cada rato
+    session["ban_members"] = has_permission(perms, BAN_MEMBERS)
 
     # Redirigir a la URL que pidió originalmente
     next_url = session.pop("next", None)  # pop borra la clave de la sesión
