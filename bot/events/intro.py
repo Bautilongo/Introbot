@@ -160,10 +160,13 @@ class ConfirmAssistance(discord.ui.View):
 
     def make_callback(self):
         async def callback(interaction: discord.Interaction):
-            already_assisted = db.toggle_attendance(interaction.user.id, self.intro_id)
-            if already_assisted:
-                await interaction.response.send_message("`❌` Cancelaste tu asistencia a la introducción de hoy", ephemeral=True)
-            else:
-                await interaction.response.send_message("`✅` Confirmaste la asistencia para la introducción de hoy", ephemeral=True)
+            try:
+                already_assisted = db.toggle_attendance(interaction.user.id, self.intro_id)
+                if already_assisted:
+                    await interaction.response.send_message("`❌` Cancelaste tu asistencia a la introducción de hoy", ephemeral=True)
+                else:
+                    await interaction.response.send_message("`✅` Confirmaste la asistencia para la introducción de hoy", ephemeral=True)
+            except ValueError as e:
+                await interaction.response.send_message(f"`❌` {str(e)}", ephemeral=True)
 
         return callback

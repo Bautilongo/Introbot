@@ -8,6 +8,7 @@ import os
 
 from .. import db
 from bot.events.week import opos
+from bot.events.minimum import minimum
 
 argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
@@ -42,6 +43,12 @@ def setup_date_event(client):
             range_ = next((i for i, r in enumerate(week_ranges) if start_day and end_day in r), None)
 
             if date.fromisoformat(week["date_end"]) < date_:
+                # Enviar resumen de mínimos antes de terminar la semana
+                channel = client.get_channel(LOGS_CHANNEL_ID)
+                if not channel:
+                    channel = await client.fetch_channel(LOGS_CHANNEL_ID)
+                await minimum(client, week)
+                
                 # Terminar la semana
                 db.end_week(week["id"])
 
