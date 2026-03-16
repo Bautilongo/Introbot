@@ -135,7 +135,7 @@ class IntroClaimView(discord.ui.View):
                         item.callback = self.make_active_callback(date_value)
                         await intro_event(self.Client)
                 await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
-                await interaction.followup.send(f'`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}', ephemeral=True)
+                await interaction.followup.send(f"`✅` Cancelaste tu claim para el {date_value.strftime('%d/%m/%Y')}", ephemeral=True)
         return callback
 
 def build_intros_embed(start_date, end_date):

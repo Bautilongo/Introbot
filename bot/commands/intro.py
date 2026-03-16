@@ -6,6 +6,8 @@ from datetime import datetime, timezone, timedelta
 import os
 from dotenv import load_dotenv
 
+from .. import db
+
 load_dotenv()
 
 INTRO_CHANNEL_ID = int(os.getenv("INTRO_CHANNEL_ID"))
@@ -175,6 +177,8 @@ def get_intro_commands(client: discord.Client):
         embed.add_field(name="Duración", value=f"🕑 {formatted}", inline=False)
         embed.set_footer(text=f"Finalizada por {interaction.user}", icon_url=interaction.user.display_avatar.url)
         await current_intro["message"].edit(embed=embed)
+
+        db.mark_today_intro_done()
 
         # Limpio estado
         current_intro = None
