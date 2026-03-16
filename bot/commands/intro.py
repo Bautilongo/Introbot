@@ -6,6 +6,8 @@ from datetime import datetime, timezone, timedelta
 import os
 from dotenv import load_dotenv
 
+from .. import db
+
 load_dotenv()
 
 INTRO_CHANNEL_ID = int(os.getenv("INTRO_CHANNEL_ID"))
@@ -80,6 +82,17 @@ def get_intro_commands(client: discord.Client):
         # Evitar múltiples intros al mismo tiempo
         if current_intro is not None:
             await interaction.followup.send("Ya hay una introducción en curso.", ephemeral=True)
+            return
+
+        # Verificar si el usuario es encargado o ayudante
+        today_intro = db.get_today_intro()
+        if not today_intro:
+            await interaction.followup.send("No hay una introducción programada para el día de hoy.", ephemeral=True)
+            return
+
+        allowed_ids = [today_intro["instructor_id"], today_intro["helper_id"]]
+        if interaction.user.id not in allowed_ids:
+            await interaction.followup.send("`❌` Solo el Encargado o el Ayudante de hoy pueden iniciar la introducción.", ephemeral=True)
             return
 
         # Cerrar el canal de voz para el rol "Introducción"
@@ -174,7 +187,9 @@ def get_intro_commands(client: discord.Client):
         embed = discord.Embed(title="Introducción finalizada", color=discord.Color.red())
         embed.add_field(name="Duración", value=f"🕑 {formatted}", inline=False)
         embed.set_footer(text=f"Finalizada por {interaction.user}", icon_url=interaction.user.display_avatar.url)
-        await current_intro["message"].edit(embed=embed)
+        await current_intro["message"].edit(embed=embed, view=None)
+
+        db.mark_today_intro_done()
 
         # Limpio estado
         current_intro = None
