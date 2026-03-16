@@ -109,6 +109,6 @@ def get_util_commands(client: discord.Client):
             await interaction.followup.send(f"`✅` Instructor eliminado correctamente", ephemeral=True)
         else:
             await interaction.followup.send(f"`❌` {member.mention} no es un instructor", ephemeral=True)
-
+            
     # Devuelvo todos los comandos de este módulo
     return [clear, ping, register, unregister]

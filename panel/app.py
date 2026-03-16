@@ -106,7 +106,7 @@ def callback():
         return redirect(next_url)
     return redirect(url_for("dashboard"))
 
-@app.route("/dashboard", methods=["GET", "POST"])
+@app.route("/dashboard")
 @login_required
 def dashboard():
     user = session.get("user")
@@ -120,37 +120,78 @@ def dashboard():
         elif not has_permission(perms, KICK_MEMBERS):
             return render_template("index.html", user=user)
         
-    date_str = request.form.get("date") or request.args.get("date")
+    date_str = request.args.get("date")
     try:
-        date = datetime.fromisoformat(date_str).date()
+        date = datetime.fromisoformat(date_str).date() if date_str else datetime.now(argentina_tz).date()
     except (ValueError, TypeError, AttributeError):
         date = datetime.now(argentina_tz).date()
 
-    today = False
-    
+    today = date == datetime.now(argentina_tz).date()
     date_yesterday = date - timedelta(days=1)
-    date_tomorrow = date + timedelta(days=1)
+    date_tomorrow = date + timedelta(days=1) if not today else None
 
-    if date == datetime.now(argentina_tz).date():
-        today = True
-        date_tomorrow = None
+    summary = request.args.get("summary") == "true"
+    
+    if summary:
+        submissions = db.get_weekly_instructor_totals(date)
+    else:
+        submissions = get_dashboardsubmissons(date)
+        
+    week_intros = get_week_intros(date)
+    
+    # Obtener asistentes para cada intro
+    for intro in week_intros:
+        intro["assistants"] = get_assistants(intro["id"])
 
-    submissions = get_dashboardsubmissons(date)
-    intro = get_intro(date)
+    current_week = db.get_current_week() is not None
+    
+    all_instructors = db.get_all_instructors() if admin else []
 
-    assistants = []
-    if intro:
-        assistants = get_assistants(intro["id"])
+    return render_template(
+        "dashboard.html", 
+        user=user, 
+        rows=submissions, 
+        week_intros=week_intros, 
+        all_instructors=all_instructors, 
+        admin=admin, 
+        date_yesterday=date_yesterday.isoformat(), 
+        date=date.strftime("%d/%m/%Y"), 
+        date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, 
+        today=today, 
+        current_week=current_week,
+        summary=summary
+    )
 
-    return render_template("dashboard.html", user=user, rows=submissions, introrow=intro, introusers=assistants, admin=admin, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
+@app.route("/admin/intro/<int:intro_id>/edit", methods=["POST"])
+@login_required
+def edit_intro(intro_id):
+    perms = session.get("perms")
+    if not perms or not has_permission(perms, BAN_MEMBERS):
+        abort(403)
+        
+    instructor_id = request.form.get("instructor_id")
+    helper_id = request.form.get("helper_id")
+    hour = request.form.get("hour")
+    
+    instructor_id = int(instructor_id) if instructor_id else None
+    helper_id = int(helper_id) if helper_id else None
+    
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE week_introductions SET instructor_id = ?, helper_id = ?, hour = ? WHERE id = ?", (instructor_id, helper_id, hour, intro_id))
+        conn.commit()
+        
+    return redirect(url_for("dashboard"))
 
-@app.route("/instructor/<int:instructor_id>", methods=["GET", "POST"])
+@app.route("/instructor/<int:instructor_id>", methods=["GET"])
 @login_required
 def instructor(instructor_id):
     user = session.get("user")
     token = session.get("access_token")
     user_id = user["id"]
     instructor = get_userinfo(instructor_id)
+    if not instructor:
+        abort(404, description="Instructor not found")
     perms = session.get("perms")
     kickmembers = has_permission(perms, KICK_MEMBERS)
     banmembers = has_permission(perms, BAN_MEMBERS)
@@ -162,23 +203,39 @@ def instructor(instructor_id):
         return redirect(url_for("instructor", instructor_id=user_id))
     
 
-    date_str = request.form.get("date")
+    date_str = request.args.get("date")
+    is_summary = date_str is None
+    
     try:
-        date = datetime.fromisoformat(date_str).date()
+        date = datetime.fromisoformat(date_str).date() if date_str else datetime.now(argentina_tz).date()
     except (ValueError, TypeError, AttributeError):
         date = datetime.now(argentina_tz).date()
 
-    today = False
-
+    today = date == datetime.now(argentina_tz).date()
     date_yesterday = date - timedelta(days=1)
-    date_tomorrow = date + timedelta(days=1)
+    date_tomorrow = date + timedelta(days=1) if not today else None
 
-    if date == datetime.now(argentina_tz).date():
-        today = True
-        date_tomorrow = None
-
-    submissions = get_submissions(int(instructor_id), date)
-    return render_template("instructor.html", user=user, rows=submissions, instructor=instructor, date_yesterday=date_yesterday.isoformat(), date=date.strftime("%d/%m/%Y"), date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, today=today)
+    if is_summary:
+        submissions = db.get_instructor_weekly_counts_filled(int(instructor_id), date)
+    else:
+        submissions = get_submissions(int(instructor_id), date)
+        
+    week_intros = get_instructor_week_intros(int(instructor_id), date)
+    for intro in week_intros:
+        intro["assistants"] = get_assistants(intro["id"])
+    
+    return render_template(
+        "instructor.html", 
+        user=user, 
+        rows=submissions, 
+        week_intros=week_intros, 
+        instructor=instructor, 
+        date_yesterday=date_yesterday.isoformat(), 
+        date=date.strftime("%d/%m/%Y"), 
+        date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, 
+        today=today,
+        is_summary=is_summary
+    )
 
 @app.route("/instructor")
 @login_required
@@ -186,7 +243,7 @@ def selfinstructor():
     user_id = session["user"]["id"]
     return redirect(url_for("instructor", instructor_id=user_id))    
 
-@app.route("/user/<target_id>", methods=["GET", "POST"])
+@app.route("/user/<target_id>", methods=["GET"])
 @login_required
 def user_view(target_id):
     admin = False
@@ -197,6 +254,8 @@ def user_view(target_id):
             
     user = session.get("user")
     target = get_userinfo(target_id)
+    if not target:
+        abort(404, description="User not found")
     
     date_str = request.form.get("date")
     try:
@@ -483,6 +542,47 @@ def get_dashboardsubmissons(date: date):
             ).strftime(strf)
         return submissions
     
+def get_week_intros(fecha: date):
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        
+        # Primero buscar la semana que corresponde a esa fecha
+        cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (fecha.isoformat(), fecha.isoformat()))
+        week = cursor.fetchone()
+        
+        if not week:
+            # Si no hay semana, devolver solo la info del día suelto si existiera
+            intro = get_intro(fecha)
+            return [intro] if intro else []
+            
+        cursor.execute(
+        """
+        SELECT 
+            u.avatar, 
+            u.username AS instructor, 
+            u.id AS instructor_id, 
+            w.done AS status, 
+            w.id,
+            w.hour, 
+            w.date
+        FROM week_introductions w
+        LEFT JOIN users u 
+            ON w.instructor_id = u.id
+        WHERE week_id = ?
+        ORDER BY w.date ASC
+        """, (week["id"],)
+        )
+        
+        rows = cursor.fetchall()
+        intros = []
+        for row in rows:
+            if row["instructor_id"]:
+                r = dict(row)
+                r["date"] = date.fromisoformat(r["date"])
+                intros.append(r)
+                
+        return intros
+
 def get_intro(fecha: date):
     with db.get_db() as conn:
         cursor = conn.cursor()
@@ -511,6 +611,46 @@ def get_intro(fecha: date):
         row["date"] = date.fromisoformat(row["date"])
 
         return row if row["instructor_id"] else None
+
+def get_instructor_week_intros(instructor_id: int, fecha: date):
+    with db.get_db() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (fecha.isoformat(), fecha.isoformat()))
+        week = cursor.fetchone()
+        
+        if not week:
+            return []
+            
+        cursor.execute(
+        """
+        SELECT 
+            u.avatar, 
+            u.username AS instructor, 
+            u.id AS instructor_id, 
+            h.username AS helper_username,
+            w.done AS status, 
+            w.id,
+            w.hour, 
+            w.date
+        FROM week_introductions w
+        LEFT JOIN users u 
+            ON w.instructor_id = u.id
+        LEFT JOIN users h
+            ON w.helper_id = h.id
+        WHERE w.week_id = ? AND w.instructor_id = ?
+        ORDER BY w.date ASC
+        """, (week["id"], instructor_id)
+        )
+        
+        rows = cursor.fetchall()
+        intros = []
+        for row in rows:
+            r = dict(row)
+            r["date"] = date.fromisoformat(r["date"])
+            intros.append(r)
+                
+        return intros
 
 def get_assistants(intro_id):
     with db.get_db() as conn:
