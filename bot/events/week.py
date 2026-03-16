@@ -202,7 +202,7 @@ def build_intros_embed(start_date, end_date):
         dias = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
 
         embed.add_field(
-            name=f"{dias[current_date.weekday()]} {current_date.strftime("%d/%m")}",
+            name=f"{dias[current_date.weekday()]} {current_date.strftime('%d/%m')}",
             value=value,
             inline=False
         )
