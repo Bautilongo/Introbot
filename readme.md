@@ -131,24 +131,10 @@ CREATE TABLE daily_counts (
     UNIQUE(instructor_id, date)
     FOREIGN KEY(instructor_id) REFERENCES instructors(id)
 );
-CREATE TABLE weeks (
-    id INTEGER PRIMARY KEY,
-    date_start TEXT NOT NULL,
-    date_end TEXT NOT NULL,
-    message_id INTEGER,
-    kind INTEGER NOT NULL, 
-    current INTEGER DEFAULT 1
-);
-CREATE TABLE week_introductions (
-    id INTEGER PRIMARY KEY,
+CREATE TABLE sat_this_week (
+    user_id INTEGER NOT NULL,
     week_id INTEGER NOT NULL,
-    date TEXT NOT NULL,
-    instructor_id INTEGER,
-    announced INTEGER DEFAULT 0,
-    done INTEGER DEFAULT 0,
-    hour TEXT,
-    message_id INTEGER,
-    UNIQUE(week_id, date),
+    sat BOOLEAN DEFAULT 0,
     FOREIGN KEY(week_id) REFERENCES weeks(id)
 );
 CREATE TABLE users (
@@ -160,10 +146,30 @@ CREATE TABLE instructors (
         id INTEGER PRIMARY KEY,
         minimum INTEGER NOT NULL DEFAULT 0,
         username TEXT NOT NULL
-);
+, on_leave INTEGER DEFAULT 0);
 CREATE TABLE attendance (
         intro_id INTEGER NOT NULL,
         user_id INTEGER NOT NULL,
         PRIMARY KEY(intro_id, user_id)
+);
+CREATE TABLE week_introductions (
+    id INTEGER PRIMARY KEY,
+    week_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    instructor_id INTEGER,
+    announced INTEGER DEFAULT 0,
+    done INTEGER DEFAULT 0,
+    hour TEXT,
+    message_id INTEGER, helper_id INTEGER,
+    UNIQUE(week_id, date),
+    FOREIGN KEY(week_id) REFERENCES weeks(id)
+);
+CREATE TABLE weeks (
+    id INTEGER PRIMARY KEY,
+    date_start TEXT NOT NULL,
+    date_end TEXT NOT NULL,
+    message_id INTEGER,
+    kind INTEGER NOT NULL,
+    current INTEGER DEFAULT 1
 );
 ```
