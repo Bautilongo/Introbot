@@ -191,9 +191,9 @@ def build_intros_embed(start_date, end_date):
 
         if date_str in occupied_days_dict:
             current_day = occupied_days_dict[date_str]
-            value = f"Reclamado por <@{current_day["instructor_id"]}> para las {current_day["hour"]}hs"
+            value = f"Reclamado por <@{current_day['instructor_id']}> para las {current_day['hour']}hs"
             if current_day["helper_id"]:
-                value += f"\nAyudante: <@{current_day["helper_id"]}>"
+                value += f"\nAyudante: <@{current_day['helper_id']}>"
             else:
                 value += "\nAyudante: *(Disponible)*"
         else:
