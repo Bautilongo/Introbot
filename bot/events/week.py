@@ -144,7 +144,7 @@ class IntroClaimView(discord.ui.View):
                         item.callback = self.make_active_callback(date_value)
                         await intro_event(self.Client)
                 await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
-                await interaction.followup.send(f"`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}", ephemeral=True)
+                await interaction.followup.send(f"`✅` Cancelaste tu claim para el {date_value.strftime('%d/%m/%Y')}", ephemeral=True)
             elif interaction.user.id == helper_id:
                 success = db.day_unclaim_helper(interaction.user.id, claim_id)
                 if not success:
@@ -155,7 +155,7 @@ class IntroClaimView(discord.ui.View):
                         item.style = discord.ButtonStyle.primary
                         item.callback = self.make_unactive_callback(date_value, instructor_id, None, claim_id)
                 await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
-                await interaction.followup.send(f"`✅` Cancelaste tu claim como ayudante para el {date_value.strftime("%d/%m/%Y")}", ephemeral=True)
+                await interaction.followup.send(f"`✅` Cancelaste tu claim como ayudante para el {date_value.strftime('%d/%m/%Y')}", ephemeral=True)
             elif helper_id is None:
                 success = db.day_claim_helper(interaction.user.id, claim_id)
                 if not success:
