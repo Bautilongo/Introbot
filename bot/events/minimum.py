@@ -73,7 +73,7 @@ def build_message(instructors_week, week):
             
             # Construir la línea para el día actual
             date_display = day.strftime("%d/%m")
-            entry = f"`{date_display}`: {count_val} **[ver](https://xenomorphyk.one/{instructor_id}?date={day_iso})**\n"
+            entry = f"`{date_display}`: {count_val} **[ver](https://xenomorphyk.one/instructor/{instructor_id}?date={day_iso})**\n"
             field_content += entry
         
         instructor_summary = field_header + field_content + "\n"
