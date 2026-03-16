@@ -166,7 +166,7 @@ class IntroClaimView(discord.ui.View):
                         item.style = discord.ButtonStyle.secondary
                         item.callback = self.make_unactive_callback(date_value, instructor_id, interaction.user.id, claim_id)
                 await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
-                await interaction.followup.send(f"`✅` Reclamaste como ayudante para el {date_value.strftime("%d/%m/%Y")}", ephemeral=True)
+                await interaction.followup.send(f"`✅` Reclamaste como ayudante para el {date_value.strftime('%d/%m/%Y')}", ephemeral=True)
             else:
                 await interaction.response.send_message(f"`❌` Este día ya está lleno (Encargado: <@{instructor_id}>, Ayudante: <@{helper_id}>)", ephemeral=True) 
 
