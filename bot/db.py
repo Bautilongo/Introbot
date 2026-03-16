@@ -291,7 +291,7 @@ def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SO
             return None
         cursor.execute(
             """
-            SELECT date, instructor_id, id, hour, done, announced
+            SELECT date, instructor_id, helper_id, id, hour, done, announced
             FROM week_introductions
             WHERE week_id = ?
             AND instructor_id IS NOT NULL
@@ -320,13 +320,30 @@ def day_claim(instructor_id, hour, day: str) -> int | None:
             cursor.execute("SELECT id FROM week_introductions WHERE date = ?", (day,))
             return cursor.fetchone()["id"]            
 
-def day_unclaim(id):
+def day_unclaim(instructor_id, claim_id):
     with get_db() as conn:
         try:
             cursor = conn.cursor()
-            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, hour = NULL WHERE id = ?", (id,))
+            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, helper_id = NULL, hour = NULL WHERE id = ? AND instructor_id = ?", (claim_id, instructor_id))
+            conn.commit()
+            return cursor.rowcount > 0
         except Exception as e:
             print(e)
+            return False
+
+def day_claim_helper(user_id, claim_id):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE week_introductions SET helper_id = ? WHERE id = ? AND helper_id IS NULL", (user_id, claim_id))
+        conn.commit()
+        return cursor.rowcount > 0
+
+def day_unclaim_helper(user_id, claim_id):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE week_introductions SET helper_id = NULL WHERE id = ? AND helper_id = ?", (claim_id, user_id))
+        conn.commit()
+        return cursor.rowcount > 0
 
 def get_users():
     with get_db() as conn:
@@ -380,6 +397,12 @@ def toggle_attendance(user_id, intro_id) -> bool: # Devuelve True si se eliminó
     with get_db() as conn:
         cursor = conn.cursor()
 
+        # Check if the intro is already done
+        cursor.execute("SELECT done FROM week_introductions WHERE id = ?", (intro_id,))
+        row = cursor.fetchone()
+        if row and row["done"] == 1:
+            raise ValueError("No se puede cambiar la asistencia de una intro que ya finalizó.")
+
         cursor.execute("""
             DELETE FROM attendance
             WHERE user_id = ? AND intro_id = ?
@@ -394,6 +417,21 @@ def toggle_attendance(user_id, intro_id) -> bool: # Devuelve True si se eliminó
         """, (user_id, intro_id))
 
         return False  # ahora se confirmó
+    
+def mark_today_intro_done():
+    today = datetime.now(argentina_tz).date().isoformat()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE week_introductions SET done = 1 WHERE date = ?", (today,))
+        conn.commit()
+
+def get_today_intro():
+    today = datetime.now(argentina_tz).date().isoformat()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT instructor_id, helper_id FROM week_introductions WHERE date = ?", (today,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
     
 def overlaps_week(start_date: date, end_date: date):
     with get_db() as conn:
@@ -453,3 +491,77 @@ def get_instructors_week(week):
             })
 
     return list(result.values())
+
+def get_all_instructors():
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, username FROM instructors")
+        return [dict(row) for row in cursor.fetchall()]
+
+def get_weekly_instructor_totals(fecha: date):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, date_start, date_end FROM weeks WHERE date_start <= ? AND date_end >= ?", (fecha.isoformat(), fecha.isoformat()))
+        week = cursor.fetchone()
+        
+        if not week:
+            return []
+            
+        cursor.execute("""
+        SELECT
+            i.id,
+            i.username,
+            u.avatar,
+            COALESCE(SUM(d.count), 0) as total_count
+        FROM instructors i
+        LEFT JOIN users u ON i.id = u.id
+        LEFT JOIN daily_counts d
+            ON d.instructor_id = i.id
+            AND d.date >= ?
+            AND d.date <= ?
+        GROUP BY i.id
+        ORDER BY total_count DESC
+        """, (week["date_start"], week["date_end"]))
+        
+        return [dict(row) for row in cursor.fetchall()]
+
+def get_instructor_weekly_counts_filled(instructor_id: int, fecha: date):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, date_start, date_end FROM weeks WHERE date_start <= ? AND date_end >= ?", (fecha.isoformat(), fecha.isoformat()))
+        week = cursor.fetchone()
+        
+        if not week:
+            return []
+            
+        start_date = date.fromisoformat(week["date_start"])
+        end_date = date.fromisoformat(week["date_end"])
+        
+        # Bring the actual counts
+        cursor.execute("""
+        SELECT date, count, edited FROM daily_counts
+        WHERE instructor_id = ? AND date >= ? AND date <= ?
+        """, (instructor_id, week["date_start"], week["date_end"]))
+        
+        counts_dict = {row["date"]: dict(row) for row in cursor.fetchall()}
+        
+        result = []
+        current_day = start_date
+        while current_day <= end_date:
+            day_str = current_day.isoformat()
+            display_str = current_day.strftime("%d/%m")
+            
+            if day_str in counts_dict:
+                row_copy = dict(counts_dict[day_str])
+                row_copy["display_date"] = display_str
+                result.append(row_copy)
+            else:
+                result.append({
+                    "date": day_str,
+                    "display_date": display_str,
+                    "count": 0,
+                    "edited": 0
+                })
+            current_day += timedelta(days=1)
+            
+        return result

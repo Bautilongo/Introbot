@@ -71,8 +71,11 @@ class IntroClaimView(discord.ui.View):
                     (day for day in self.occupied_days if day["date"] == current_date.isoformat()),
                     None
                 )
-                button.callback = self.make_unactive_callback(current_date, current_day["instructor_id"], current_day["id"])
-                button.style=discord.ButtonStyle.secondary
+                button.callback = self.make_unactive_callback(current_date, current_day["instructor_id"], current_day["helper_id"], current_day["id"])
+                if current_day["helper_id"]:
+                    button.style=discord.ButtonStyle.secondary
+                else:
+                    button.style=discord.ButtonStyle.primary
             else:
                 button.callback = self.make_active_callback(current_date)
             self.add_item(button)
@@ -80,6 +83,11 @@ class IntroClaimView(discord.ui.View):
 
     def make_active_callback(self, date_value):
         async def callback(interaction: discord.Interaction):
+
+            # Prevent claiming a past day
+            if date_value < datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date():
+                await interaction.response.send_message("`❌` No puedes reclamar un día que ya pasó.", ephemeral=True)
+                return
 
             class ClaimModal(Modal, title=f"Reclamar día {date_value}"):
                 hora_input = discord.ui.TextInput(
@@ -96,9 +104,9 @@ class IntroClaimView(discord.ui.View):
                     await modal_interaction.response.defer()
                     hour = modal_self.hora_input.value.strip()
                     if not is_valid_time(hour):
-                        await modal_interaction.followup.send('`❌` Debes ingresar un horario válido en el formato HH:MM', ephemeral=True)
+                        await modal_interaction.followup.send("`❌` Debes ingresar un horario válido en el formato HH:MM", ephemeral=True)
                         return
-
+                    
                     instructor_id = interaction.user.id
                     claim_id = db.day_claim(instructor_id, hour, date_value)
                     if not claim_id:
@@ -109,8 +117,8 @@ class IntroClaimView(discord.ui.View):
 
                     for item in self.children:
                         if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
-                            item.style = discord.ButtonStyle.secondary
-                            item.callback = self.make_unactive_callback(date_value, instructor_id, claim_id)
+                            item.style = discord.ButtonStyle.primary
+                            item.callback = self.make_unactive_callback(date_value, instructor_id, None, claim_id)
                             await intro_event(self.Client)
                     
 
@@ -123,19 +131,45 @@ class IntroClaimView(discord.ui.View):
 
         return callback
     
-    def make_unactive_callback(self, date_value, instructor_id, claim_id):
+    def make_unactive_callback(self, date_value, instructor_id, helper_id, claim_id):
         async def callback(interaction: discord.Interaction):
-            if interaction.user.id != instructor_id:
-                await interaction.response.send_message(f"`❌` Este día ya fue reclamado por <@{instructor_id}>",ephemeral=True) 
-            else:
-                db.day_unclaim(claim_id)
+            if interaction.user.id == instructor_id:
+                success = db.day_unclaim(interaction.user.id, claim_id)
+                if not success:
+                    await interaction.response.send_message(f"`❌` Hubo un problema cancelando este reclamo. Quizá ya fue alterado.", ephemeral=True)
+                    return
                 for item in self.children:
                     if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
                         item.style = discord.ButtonStyle.success
                         item.callback = self.make_active_callback(date_value)
                         await intro_event(self.Client)
                 await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
-                await interaction.followup.send(f'`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}', ephemeral=True)
+                await interaction.followup.send(f"`✅` Cancelaste tu claim para el {date_value.strftime("%d/%m/%Y")}", ephemeral=True)
+            elif interaction.user.id == helper_id:
+                success = db.day_unclaim_helper(interaction.user.id, claim_id)
+                if not success:
+                    await interaction.response.send_message(f"`❌` Hubo un problema cancelando tu reclamo como ayudante. Quizá ya fue alterado.", ephemeral=True)
+                    return
+                for item in self.children:
+                    if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
+                        item.style = discord.ButtonStyle.primary
+                        item.callback = self.make_unactive_callback(date_value, instructor_id, None, claim_id)
+                await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
+                await interaction.followup.send(f"`✅` Cancelaste tu claim como ayudante para el {date_value.strftime("%d/%m/%Y")}", ephemeral=True)
+            elif helper_id is None:
+                success = db.day_claim_helper(interaction.user.id, claim_id)
+                if not success:
+                    await interaction.response.send_message(f"`❌` Ese puesto de ayudante acaba de ser ocupado. Refresca la vista.", ephemeral=True)
+                    return
+                for item in self.children:
+                    if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
+                        item.style = discord.ButtonStyle.secondary
+                        item.callback = self.make_unactive_callback(date_value, instructor_id, interaction.user.id, claim_id)
+                await interaction.response.edit_message(embed=build_intros_embed(self.start, self.end), view=self)
+                await interaction.followup.send(f"`✅` Reclamaste como ayudante para el {date_value.strftime("%d/%m/%Y")}", ephemeral=True)
+            else:
+                await interaction.response.send_message(f"`❌` Este día ya está lleno (Encargado: <@{instructor_id}>, Ayudante: <@{helper_id}>)", ephemeral=True) 
+
         return callback
 
 def build_intros_embed(start_date, end_date):
@@ -156,14 +190,18 @@ def build_intros_embed(start_date, end_date):
 
         if date_str in occupied_days_dict:
             current_day = occupied_days_dict[date_str]
-            value = f"Reclamado por <@{current_day['instructor_id']}> para las {current_day['hour']}hs"
+            value = f"Reclamado por <@{current_day["instructor_id"]}> para las {current_day["hour"]}hs"
+            if current_day["helper_id"]:
+                value += f"\nAyudante: <@{current_day["helper_id"]}>"
+            else:
+                value += "\nAyudante: *(Disponible)*"
         else:
-            value = "(Disponible)"
+            value = "(Disponible para Encargado)"
 
         dias = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
 
         embed.add_field(
-            name=f'{dias[current_date.weekday()]} {current_date.strftime("%d/%m")}',
+            name=f"{dias[current_date.weekday()]} {current_date.strftime("%d/%m")}",
             value=value,
             inline=False
         )
