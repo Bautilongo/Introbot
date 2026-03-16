@@ -3,11 +3,25 @@
 {% block body %}
 <h1>Bienvenido, <span class="welcome-username">{{ user.global_name }}</span></h1>
 
+{% if current_week %}
+<div class="active-week-banner"
+    style="background: rgba(88, 101, 242, 0.1); border-left: 4px solid #5865F2; padding: 12px; margin-bottom: 20px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+    <strong>ℹ️ Semana de introducciones activa</strong>
+    {% if summary %}
+    <a href="/dashboard?date={{ current_week.date_start }}" class="btn-row" style="text-decoration: none;">Ver detalles
+        del día</a>
+    {% else %}
+    <a href="/dashboard?summary=true" class="btn-row" style="text-decoration: none;">Ver resumen semanal</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if not summary %}
 <h3>Estás viendo el día {{ date }}</h3>
 
 <!-- Controles de navegación de fecha -->
 <div class="date-controls">
-    <form action="/dashboard" method="post">
+    <form action="/dashboard" method="get">
         <input name="date" value="{{ date_yesterday }}" type="hidden">
         <button type="submit" class="btn-date-nav" title="Día anterior">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -17,7 +31,7 @@
         </button>
     </form>
 
-    <form action="/dashboard" method="post" id="dateformat" class="date-search-form" novalidate>
+    <form action="/dashboard" method="get" id="dateformat" class="date-search-form" novalidate>
         <div class="date-input-wrapper">
             <input type="text" id="fecha" name="date" placeholder="AAAA-MM-DD" autocomplete="off" class="date-input">
             <button type="submit" class="btn-date-search">Buscar</button>
@@ -26,7 +40,7 @@
     </form>
 
     {% if not today %}
-    <form action="/dashboard" method="post">
+    <form action="/dashboard" method="get">
         <input name="date" value="{{ date_tomorrow }}" type="hidden">
         <button type="submit" class="btn-date-nav" title="Día siguiente">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -40,10 +54,13 @@
     <div style="width: 32px;"></div>
     {% endif %}
 </div>
+{% endif %}
 
 
 <div class="section-header">
-    {% if today %}
+    {% if summary %}
+    <h3>Exámenes corregidos en total por cada instructor</h3>
+    {% elif today %}
     <h3>Orales corregidos por todos los instructores hoy</h3>
     {% else %}
     <h3>Orales corregidos por todos los instructores el {{ date }}</h3>
@@ -78,6 +95,33 @@
 
 
 <div class="submissions-card">
+    {% if summary %}
+    {% if rows %}
+    {% for row in rows %}
+    <div class="submission-row" style="align-items: center;">
+        <span class="row-index">{{ loop.index }}</span>
+        {% if row["avatar"] %}
+        <img src="{{ row['avatar'] }}" alt="{{ row['username'] }}" class="row-avatar">
+        {% else %}
+        <div class="row-avatar row-avatar--placeholder"></div>
+        {% endif %}
+        <div class="row-details" style="display: flex; align-items: center; flex: 1; gap: 8px;">
+            <span class="row-name" style="font-weight: bold;"><a href="/instructor/{{ row['id'] }}"
+                    class="user-link">@{{ row["username"] }}</a></span>
+        </div>
+        <div class="row-time"
+            style="font-weight: bold; color: var(--text-normal); font-size: 1.1rem; margin-right: 1.5rem;">
+            {{ row["total_count"] }} orales
+        </div>
+        <div class="row-actions">
+            <button onclick="window.location.href='/instructor/{{ row.id }}'" class="btn-row">Ver instructor</button>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state">No hay orales registrados esta semana.</div>
+    {% endif %}
+    {% else %}
     {% if rows %}
     {% for row in rows %}
     <div class="submission-row">
@@ -131,6 +175,7 @@
     {% else %}
     <div class="empty-state">No hay orales registrados para hoy.</div>
     {% endif %}
+    {% endif %}
 </div>
 
 <script>
@@ -153,15 +198,12 @@
 </script>
 
 <div class="section-header">
-    {% if today %}
-    <h3>Introducción programada para hoy</h3>
-    {% else %}
-    <h3>Introducción programada para el {{ date }}</h3>
-    {% endif %}
+    <h3>Introducciones de esta semana</h3>
 </div>
 
-<div class="submissions-card"> <!-- Pasar el objeto del instructor como introrow -->
-    {% if introrow %}
+<div class="submissions-card">
+    {% if week_intros %}
+    {% for introrow in week_intros %}
     <div class="submission-row">
         <!-- pfp del instructor que realizó o realizará la introduccion, a la izquierda del username -->
         {% if introrow["avatar"] %}
@@ -173,8 +215,10 @@
         <!-- 2 líneas: instructor arriba, assistants abajo -->
         <div class="row-info">
             <div class="row-line">
-                <span class="row-username">@{{ introrow["instructor"] }}</span>
-                <span class="row-userid">{{ introrow["instructor_id"] }}</span>
+                <span class="row-username">@{{ introrow["instructor"] or 'Sin asignar' }}</span>
+                {% if introrow.get("helper_username") %}
+                <span class="row-label">ayudante: @{{ introrow["helper_username"] }}</span>
+                {% endif %}
 
                 <span class="status-pill status-pill--{{ introrow['status'] }}">{% if introrow["status"] == 1 %}
                     finalizada {% else %} pendiente {% endif %}</span>
@@ -185,10 +229,10 @@
             </div>
             <div class="row-line row-line--secondary">
                 <!-- Stack de avatares interactivo -->
-                {% if introusers %}
+                {% if introrow.assistants %}
                 <div class="avatar-group -space-x-3.5 pr-6 rtl:space-x-reverse cursor-pointer hover:opacity-80 transition-opacity flex items-center"
                     onclick="toggleAssistants(this)">
-                    {% for assistant in introusers[:4] %}
+                    {% for assistant in introrow.assistants[:4] %}
                     <div class="avatar border-none">
                         <div class="w-7 h-7">
                             {% if assistant.avatar %}
@@ -202,11 +246,11 @@
                     </div>
                     {% endfor %}
 
-                    {% if introusers|length > 4 %}
+                    {% if introrow.assistants|length > 4 %}
                     <div class="avatar placeholder border-none">
                         <div
                             class="bg-neutral text-neutral-content w-7 h-7 rounded-full flex items-center justify-center">
-                            <span class="text-[9px] font-bold">+{{ introusers|length - 4 }}</span>
+                            <span class="text-[9px] font-bold">+{{ introrow.assistants|length - 4 }}</span>
                         </div>
                     </div>
                     {% endif %}
@@ -216,12 +260,12 @@
                 {% endif %}
             </div>
 
-            {% if introusers %}
+            {% if introrow.assistants %}
             <div class="assistants-container overflow-hidden max-h-0 transition-[max-height] duration-300 ease-in-out">
                 <div class="assistants-inner pt-4 space-y-2">
                     <div class="text-[0.65rem] font-bold text-primary uppercase tracking-wider mb-2">Asistentes
                         confirmados</div>
-                    {% for assistant in introusers %}
+                    {% for assistant in introrow.assistants %}
                     <div class="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5">
                         <div class="flex items-center gap-3">
                             {% if assistant.avatar %}
@@ -248,15 +292,18 @@
         </div>
 
         <div class="row-actions">
-            <span class="row-time">{{ introrow["hour"] }}</span>
+            <span class="row-time">{{ introrow["date"].strftime("%d/%m") }} {{ introrow["hour"] or 'Sin hora' }}</span>
             {% if admin %}
+            {% if introrow.instructor_id %}
             <button onclick="window.location.href='/instructor/{{ introrow.instructor_id }}'" class="btn-row">Ver
                 instructor</button>
             {% endif %}
+            {% endif %}
         </div>
     </div>
+    {% endfor %}
     {% else %}
-    <div class="empty-state">No hay una introducción registrada para hoy.</div>
+    <div class="empty-state">No hay introducciones registradas en esta fecha o semana.</div>
     {% endif %}
 </div>
 {% endblock %}
