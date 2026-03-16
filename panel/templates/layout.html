@@ -21,6 +21,13 @@
     <link href="https://cdn.jsdelivr.net/npm/daisyui@4.7.2/dist/full.min.css" rel="stylesheet" type="text/css" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     {% block head %}{% endblock %}
+
+    <meta property="og:title" content="IntroBot">
+    <meta property="og:description" content="Panel de administración para el bot de academia">
+    <meta property="og:image" content="https://xenomorphyk.one/static/favicon.png">
+    <meta property="og:url" content="https://xenomorphyl.one/">
+    <meta property="og:type" content="website">
+
 </head>
 
 <body>
@@ -30,7 +37,7 @@
         <nav class="navbar-pill">
             <div class="nav-links">
                 <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">Inicio</a>
-                {% if user %}
+                {% if not notinstructor %}
                 <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">Panel</a>
                 <a href="/instructor" class="nav-link {% if '/instructor' in request.path %}active{% endif %}">Tu
                     perfil</a>
@@ -44,7 +51,7 @@
             </div>
 
             <div class="nav-auth">
-                {% if user %}
+                {% if not notinstructor %}
                 <div class="profile-wrapper" id="profileWrapper">
                     <img src="https://cdn.discordapp.com/avatars/{{ user.id }}/{{ user.avatar }}.png"
                         alt="{{ user.username }}" class="nav-avatar" id="avatarBtn" onclick="toggleDropdown()">
