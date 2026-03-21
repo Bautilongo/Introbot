@@ -419,6 +419,9 @@ def get_orales_commands(client) -> app_commands.Command:
             return
         
         week = db.get_current_week()
+        if week is None:
+            await interaction.followup.send("`❌` No hay semana actual", ephemeral=True)
+            return
 
         weekstart = week["date_start"]
         weekend = week["date_end"]
