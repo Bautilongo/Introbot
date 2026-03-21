@@ -324,7 +324,7 @@ def day_unclaim(instructor_id, claim_id):
     with get_db() as conn:
         try:
             cursor = conn.cursor()
-            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, helper_id = NULL, hour = NULL WHERE id = ? AND instructor_id = ?", (claim_id, instructor_id))
+            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, helper_id = NULL, hour = NULL, done = 0, announced = 0 WHERE id = ? AND instructor_id = ?", (claim_id, instructor_id))
             conn.commit()
             return cursor.rowcount > 0
         except Exception as e:
