@@ -149,8 +149,6 @@ def dashboard():
     
     all_instructors = db.get_all_instructors() if admin else []
 
-    print(current_week)
-
     return render_template(
         "dashboard.html", 
         user=user, 
