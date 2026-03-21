@@ -48,8 +48,6 @@ def login_required(f):
             # Guardar la URL solicitada
             session["next"] = request.full_path
             return redirect(url_for("login"))
-        print(session.get("perms"))
-        print(has_permission(session.get("perms"), KICK_MEMBERS))
         if not session.get("kick_members") and not session.get("ban_members"):
             return redirect(url_for("index"))
         return f(*args, **kwargs)
