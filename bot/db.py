@@ -198,7 +198,8 @@ def end_week(id):
         cursor = conn.cursor()
 
         # Desactivar semana actual
-        cursor.execute("UPDATE weeks SET current = 0 WHERE current = 1")
+        cursor.execute("UPDATE weeks SET current = 0 WHERE id = ?", (id,))
+        print("se desactivo la week")
 
 
 def register_instructor(instructor_id, minimum, username):
