@@ -152,7 +152,7 @@ def get_current_week():
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM weeks WHERE current = 1")
         row = cursor.fetchone()
-        return row
+        return row if row else None
     
 
 def add_oral(instructor_id: int, fecha):  

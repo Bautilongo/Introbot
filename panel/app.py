@@ -113,7 +113,6 @@ def callback():
 @login_required
 def dashboard():
     user = session.get("user")
-    token = session.get("access_token")
     admin = False
     perms = session.get("perms")
 
