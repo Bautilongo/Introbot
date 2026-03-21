@@ -41,6 +41,10 @@ Por favor, antes de asistir, enviar su STEAM HEXADECIMAL a <#1329623820792889427
     return message
 
 async def intro_event(client):
+    print(db.get_current_week())
+    if db.get_current_week() is None:
+        return
+
     occupied_days = db.get_occupied_days()
     if occupied_days is None:
         return

@@ -36,6 +36,7 @@ def setup_date_event(client):
 
         # Si la semana existe:
         if week:
+            print("hay week")
             start_day = date.fromisoformat(week["date_start"]).day
             end_day = date.fromisoformat(week["date_end"]).day
             # Variable para saber si la los días de inicio y fin están en week_ranges,
@@ -43,6 +44,7 @@ def setup_date_event(client):
             range_ = next((i for i, r in enumerate(week_ranges) if start_day and end_day in r), None)
 
             if date.fromisoformat(week["date_end"]) < date_:
+                print("terminando la semana...")
                 # Enviar resumen de mínimos antes de terminar la semana
                 channel = client.get_channel(LOGS_CHANNEL_ID)
                 if not channel:

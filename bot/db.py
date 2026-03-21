@@ -148,10 +148,21 @@ def get_week_by_date(fecha):
         return row[0]
     
 def get_current_week():
+    """
+    Devuelve la semana actual, si se está en una
+    """
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM weeks WHERE current = 1")
+        cursor.execute("""
+        SELECT *
+        FROM weeks
+        WHERE current = 1
+        AND date_start <= ?
+        AND date_end >= ?
+        """, (date.isoformat(date.today()), date.isoformat(date.today())))
+
         row = cursor.fetchone()
+
         return row if row else None
     
 
@@ -199,7 +210,7 @@ def end_week(id):
 
         # Desactivar semana actual
         cursor.execute("UPDATE weeks SET current = 0 WHERE id = ?", (id,))
-        print("se desactivo la week")
+        print("se desactivo la week ", id)
 
 
 def register_instructor(instructor_id, minimum, username):

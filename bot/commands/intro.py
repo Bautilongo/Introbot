@@ -87,7 +87,7 @@ def get_intro_commands(client: discord.Client):
         # Verificar si el usuario es encargado o ayudante
         today_intro = db.get_today_intro()
         if not today_intro:
-            await interaction.followup.send("No hay una introducción programada para el día de hoy.", ephemeral=True)
+            await interaction.followup.send("`❌` No hay una introducción programada para el día de hoy.", ephemeral=True)
             return
 
         allowed_ids = [today_intro["instructor_id"], today_intro["helper_id"]]

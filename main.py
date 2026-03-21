@@ -13,6 +13,7 @@ from typing import Optional
 import asyncio
 from discord import app_commands
 from discord.ext import tasks
+import inspect
 # === cargar las variables de entorno ===
 # si alguna es falsy, se termina el script
 
@@ -142,16 +143,19 @@ async def update_users_db():
         for action in actions:
             try:
                 if inspect.iscoroutinefunction(action):
-                    user = await action(uid)
+                    user = await run_with_retry(action, uid)
                 else:
                     user = action(uid)
+
             except discord.NotFound:
                 continue
+            except discord.DiscordServerError:
+                continue  # si falla incluso con retry, probar siguiente método
 
             if user:
                 break
 
-        if user:  # solo si encontramos info
+        if user:
             updated_users.append({
                 "id": user.id,
                 "username": user.display_name,

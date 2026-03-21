@@ -14,6 +14,11 @@
     <a href="/dashboard?summary=true" class="btn-row" style="text-decoration: none;">Ver resumen semanal</a>
     {% endif %}
 </div>
+{% else %}
+<div class="active-week-banner"
+    style="background: rgba(88, 101, 242, 0.1); border-left: 4px solid #5865F2; padding: 12px; margin-bottom: 20px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+    <strong>ℹ️ No hay semana de introducciones activa</strong>
+</div>
 {% endif %}
 
 {% if not summary %}
