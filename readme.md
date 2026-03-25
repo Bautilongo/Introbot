@@ -170,6 +170,5 @@ CREATE TABLE weeks (
     date_end TEXT NOT NULL,
     message_id INTEGER,
     kind INTEGER NOT NULL,
-    current INTEGER DEFAULT 1
 );
 ```

@@ -45,7 +45,7 @@ def oral_pass(user_id: int, instructor_id: int):
             # ---------------------------
             # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
             # ---------------------------
-            row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
+            row = cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (datetime.now(argentina_tz).date(), datetime.now(argentina_tz).date())).fetchone()
             currentweekid = row[0] if row else None
             if currentweekid is None:
                 raise ValueError("No hay semana actual definida en weeks")
@@ -95,7 +95,7 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
             # ---------------------------
             # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
             # ---------------------------
-            row = cursor.execute("SELECT id FROM weeks WHERE current = 1").fetchone()
+            row = cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (datetime.now(argentina_tz).date(), datetime.now(argentina_tz).date())).fetchone()
             currentweekid = row[0] if row else None
             if currentweekid is None:
                 raise ValueError("No hay semana actual definida en weeks")
@@ -146,7 +146,7 @@ def get_week_by_date(fecha):
         cursor.execute("SELECT id FROM weeks WHERE date = ?", (fecha,))
         row = cursor.fetchone()
         return row[0]
-    
+        
 def get_current_week():
     """
     Devuelve la semana actual, si se está en una
@@ -156,8 +156,7 @@ def get_current_week():
         cursor.execute("""
         SELECT *
         FROM weeks
-        WHERE current = 1
-        AND date_start <= ?
+        WHERE date_start <= ?
         AND date_end >= ?
         """, (date.isoformat(date.today()), date.isoformat(date.today())))
 
@@ -203,15 +202,6 @@ def create_new_week(start_date: date, end_date: date, message_id: int, kind: int
                 (week_id, current_day)
             )
             current_day = current_day + timedelta(days=1)
-
-def end_week(id):
-    with get_db() as conn:
-        cursor = conn.cursor()
-
-        # Desactivar semana actual
-        cursor.execute("UPDATE weeks SET current = 0 WHERE id = ?", (id,))
-        print("se desactivo la week ", id)
-
 
 def register_instructor(instructor_id, minimum, username):
     with get_db() as conn:
@@ -297,7 +287,7 @@ def get_week_by_date(target_date: str) -> int | None:
 def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SOLAMENTE CUANDO NO HAY WEEK EN LA DATABASE PARA NO ROMPER LOS EVENTOS
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM weeks WHERE current = 1")
+        cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (datetime.now(argentina_tz).date(), datetime.now(argentina_tz).date()))
         week = cursor.fetchone()
         if not week:
             return None
