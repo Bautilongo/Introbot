@@ -114,13 +114,11 @@ def callback():
 def dashboard():
     user = session.get("user")
     admin = False
-    perms = session.get("perms")
 
-    if perms is not None:
-        if has_permission(perms, BAN_MEMBERS):
-            admin = True
-        elif not has_permission(perms, KICK_MEMBERS):
-            return render_template("index.html", user=user)
+    if session.get("ban_members"):
+        admin = True
+    elif not session.get("kick_members"):
+        return render_template("index.html", user=user)
         
     date_str = request.args.get("date")
     try:
@@ -167,8 +165,7 @@ def dashboard():
 @app.route("/admin/intro/<int:intro_id>/edit", methods=["POST"])
 @login_required
 def edit_intro(intro_id):
-    perms = session.get("perms")
-    if not perms or not has_permission(perms, BAN_MEMBERS):
+    if not session.get("kick_members") or not session.get("ban_members"):
         abort(403)
         
     instructor_id = request.form.get("instructor_id")
@@ -189,14 +186,12 @@ def edit_intro(intro_id):
 @login_required
 def instructor(instructor_id):
     user = session.get("user")
-    token = session.get("access_token")
     user_id = user["id"]
     instructor = get_userinfo(instructor_id)
     if not instructor:
         abort(404, description="Instructor not found")
-    perms = session.get("perms")
-    kickmembers = has_permission(perms, KICK_MEMBERS)
-    banmembers = has_permission(perms, BAN_MEMBERS)
+    kickmembers = session.get("kick_members")
+    banmembers = session.get("ban_members")
 
     if not kickmembers:
         return redirect(url_for("index"))
@@ -249,10 +244,9 @@ def selfinstructor():
 @login_required
 def user_view(target_id):
     admin = False
-    perms = session.get("perms")
-    if perms is not None:
-        if has_permission(perms, BAN_MEMBERS):
-            admin = True
+    
+    if session.get("ban_members"):
+        admin = True
             
     user = session.get("user")
     target = get_userinfo(target_id)
