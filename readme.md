@@ -145,8 +145,8 @@ CREATE TABLE users (
 CREATE TABLE instructors (
         id INTEGER PRIMARY KEY,
         minimum INTEGER NOT NULL DEFAULT 0,
-        username TEXT NOT NULL
-, on_leave INTEGER DEFAULT 0);
+        username TEXT NOT NULL, 
+        on_leave INTEGER DEFAULT 0);
 CREATE TABLE attendance (
         intro_id INTEGER NOT NULL,
         user_id INTEGER NOT NULL,
