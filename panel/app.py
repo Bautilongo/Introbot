@@ -55,8 +55,11 @@ def login_required(f):
 
 @app.route("/")
 def index():
+    notinstructor = True
+    if session.get("kick_members") or session.get("ban_members"):
+        notinstructor = False
     user = session.get("user")
-    return render_template("index.html", user=user, notinstructor=True)
+    return render_template("index.html", user=user, notinstructor=notinstructor)
 
 @app.route("/login")
 def login():
