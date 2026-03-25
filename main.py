@@ -44,6 +44,8 @@ from bot.events.intro import setup_intro_event
 from bot.events.date import setup_date_event
 from bot.events.week import IntroClaimView
 
+from util.retry import run_with_retry
+
 # === Configuración de zona horaria ===
 # Necesario para que todo use hora de Argentina (evito errores de UTC)
 argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
