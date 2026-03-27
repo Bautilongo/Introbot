@@ -263,7 +263,8 @@
         </div>
 
         <div class="row-actions">
-            <span class="row-time">{{ introrow["date"].strftime("%d/%m") }} {{ introrow["hour"] or 'Sin hora' }}</span>
+            <span class="row-time">{{ introrow["day"] }} {{ introrow["date"].strftime("%d/%m") }} {{ introrow["hour"] or
+                'Sin hora' }}</span>
         </div>
     </div>
     {% endfor %}

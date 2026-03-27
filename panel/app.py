@@ -223,8 +223,11 @@ def instructor(instructor_id):
         submissions = get_submissions(int(instructor_id), date)
         
     week_intros = get_instructor_week_intros(int(instructor_id), date)
+    
     for intro in week_intros:
         intro["assistants"] = get_assistants(intro["id"])
+        weekdays = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
+        intro["day"] = weekdays[intro["date"].weekday()]
     
     return render_template(
         "instructor.html", 
