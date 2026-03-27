@@ -145,6 +145,8 @@ def dashboard():
     # Obtener asistentes para cada intro
     for intro in week_intros:
         intro["assistants"] = get_assistants(intro["id"])
+        weekdays = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
+        intro["day"] = weekdays[intro["date"].weekday()]
 
     current_week = db.get_current_week() is not None
     
