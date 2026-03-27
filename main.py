@@ -42,6 +42,7 @@ from bot.commands.steam import get_steam_commands  # comandos relacionados a Ste
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
 from bot.events.intro import setup_intro_event
 from bot.events.date import setup_date_event
+from bot.events.week import setup_close_event
 from bot.events.week import IntroClaimView
 
 from util.retry import run_with_retry
@@ -112,6 +113,7 @@ async def on_ready():
     update_users_db.start()
     setup_intro_event(client)
     setup_date_event(client)
+    setup_close_event(client)
 
 # === Heartbeat loop ===
 # Envia 💗 cada 5 minutos en un canal para que no timeoutee la API de discord

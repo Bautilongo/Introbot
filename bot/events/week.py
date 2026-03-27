@@ -1,3 +1,4 @@
+from bot.commands.intro import argentina_tz
 from discord.ext import tasks
 import discord
 from discord.ui import Button, View, Modal, TextInput
@@ -10,10 +11,13 @@ import os
 
 from .. import db
 from bot.events.intro import intro_event
+from bot.events.minimum import minimum
+
 
 load_dotenv()
 INTRO_PANEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
 GUILD_ID = int(os.getenv("GUILD_ID"))
+LOGS_CHANNEL_ID = int(os.getenv("LOGS_CHANNEL_ID"))
 
 #
 # Función para iniciar las opos
@@ -210,6 +214,26 @@ def build_intros_embed(start_date, end_date):
         current_date += timedelta(days=1)
 
     return embed
+
+def setup_close_event(client):
+    @tasks.loop(minutes=30)
+    async def close_event():
+
+        week = db.get_week_by_date(datetime.now(argentina_tz).date())
+        if week:
+            return
+        
+        last_week = db.get_last_week()
+        if last_week:
+            db.end_week(last_week["id"])
+            channel = client.get_channel(LOGS_CHANNEL_ID)
+            if not channel:
+                channel = await client.fetch_channel(LOGS_CHANNEL_ID)
+            await minimum(client, last_week)
+
+            db.end_week(last_week["id"])
+
+    close_event.start()
 
 #
 # Funciones auxiliares

@@ -140,17 +140,63 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
             conn.rollback()  # falla algo, se deshace todo
             raise e
         
-def get_week_by_date(fecha):
+def get_week_by_date(date_: date):
+
+    date_str = date_.isoformat()
+
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM weeks WHERE date = ?", (fecha,))
+        cursor.execute("""
+        SELECT 
+            date_start,
+            date_end,
+            kind,
+            id,
+            CASE WHEN ? = date_start THEN 1 ELSE 0 END AS is_first_day,
+            CASE WHEN ? = date_end   THEN 1 ELSE 0 END AS is_last_day
+        FROM weeks
+        WHERE date_start <= ?
+        AND date_end >= ?
+        LIMIT 1
+        """, (date_str, date_str, date_str, date_str))
+
         row = cursor.fetchone()
-        return row[0]
+        return row if row else None
         
+def get_last_week():
+    """Devuelve la última semana a hoy que no haya sido finalizada"""
+
+    date_ = datetime.now(argentina_tz).date()
+    date_str = date_.isoformat()
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        SELECT 
+            date_start,
+            date_end,
+            kind,
+            id,
+            CASE WHEN ? = date_start THEN 1 ELSE 0 END AS is_first_day,
+            CASE WHEN ? = date_end   THEN 1 ELSE 0 END AS is_last_day
+        FROM weeks
+        WHERE ended = 0
+        AND date_end >= ?
+        AND date_end < ?
+        ORDER BY date_end DESC
+        LIMIT 1
+        """, (date_str, date_str, (date_ - timedelta(days=2)).isoformat(), date_str))
+
+        row = cursor.fetchone()
+        return row if row else None
+
 def get_current_week():
     """
     Devuelve la semana actual, si se está en una
     """
+
+    date_ = datetime.now(argentina_tz).date()
+
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
@@ -158,7 +204,7 @@ def get_current_week():
         FROM weeks
         WHERE date_start <= ?
         AND date_end >= ?
-        """, (date.isoformat(date.today()), date.isoformat(date.today())))
+        """, (date_.isoformat(), date_.isoformat()))
 
         row = cursor.fetchone()
 
@@ -567,3 +613,8 @@ def get_instructor_weekly_counts_filled(instructor_id: int, fecha: date):
             current_day += timedelta(days=1)
             
         return result
+
+def end_week(week: int):
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE weeks SET ended = 1 WHERE id = ?", (week,))
