@@ -297,7 +297,8 @@
         </div>
 
         <div class="row-actions">
-            <span class="row-time">{{ introrow["date"].strftime("%d/%m") }} {{ introrow["hour"] or 'Sin hora' }}</span>
+            <span class="row-time">{{ introrow["day"] }} {{ introrow["date"].strftime("%d/%m") }} {{ introrow["hour"]
+                or 'Sin hora' }}</span>
             {% if admin %}
             {% if introrow.instructor_id %}
             <button onclick="window.location.href='/instructor/{{ introrow.instructor_id }}'" class="btn-row">Ver
