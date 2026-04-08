@@ -5,6 +5,7 @@ import asyncio
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 import os
+import json
 
 from .. import db
 from bot.events.week import opos
@@ -13,6 +14,7 @@ argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
 load_dotenv()
 LOGS_CHANNEL_ID = int(os.getenv("LOGS_CHANNEL_ID"))
+WEEK_RANGES = json.loads(os.getenv("WEEK_RANGES"))
 
 #
 # Task que se ejecuta siempre comprobando la fecha cuando se hacen las 00
@@ -20,7 +22,7 @@ LOGS_CHANNEL_ID = int(os.getenv("LOGS_CHANNEL_ID"))
 
 def setup_date_event(client):
 
-    @tasks.loop(minutes=30) # @tasks.loop(time=time(0, 0, tzinfo=argentina_tz))
+    @tasks.loop(minutes=180)
     async def date_event():
         # Comprobar la fecha y llamar a las funciones necesarias
 
@@ -31,7 +33,7 @@ def setup_date_event(client):
         # Las semanas son 01-07, 12-19, 24-28 y se devuelven como ["kind"] = 0, 1 o 2
         week = week_info(date_)
 
-        week_ranges = [[1, 2, 3, 4, 5, 6, 7], [12, 13, 14, 15, 16, 17, 18, 19], [24, 25, 26, 27, 28]]
+        week_ranges = WEEK_RANGES
 
         # Si la semana existe:
         if week:
@@ -53,16 +55,16 @@ def setup_date_event(client):
 
         # Si la semana no existe:  
         else:
-            # range_ para saber si deberíamos estar en una semana, y en qué periodo estamos
+            print("No hay week")
+            # range_ para saber si deberíamos estar en una semana, y de qué periodo 
             range_ = next((i for i, r in enumerate(week_ranges) if date_.day in r), None)
-            if not range_:
+            if range_ is None:
+                print("no deberíamos estar en una week")
                 return
             
+            print("deberíamos tener una week, construyendo...")
             # Rangos de días de cada semana del periodo actual
-            week_durations = [[1, 7], [12, 19], [24, 28]]
-
-            # TODO: evitar que se cree una semana incorrecta si la función se ejecuta
-            # cuando no es el primer día del periodo
+            week_durations = [[min(r), max(r)] for r in week_ranges]
 
             # Construir fechas de inicio y fin usando el mes y año actuales
             year, month = date_.year, date_.month
@@ -71,6 +73,7 @@ def setup_date_event(client):
             start_date = date(year, month, start_day)
             end_date = date(year, month, end_day)
 
+            print("llamando a opos...")
             await opos(start_date, end_date, client, range_)
             
 
