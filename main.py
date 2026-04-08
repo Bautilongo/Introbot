@@ -56,7 +56,7 @@ argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
 GUILD = discord.Object(id=GUILD_ID)
 
 # === Configuración de INTENTS ===
-# Todos estos intents tienen que estar habilitados para la aplicaión en dev portal
+# Todos estos intents tienen que estar habilitados para la aplicación en dev portal
 intents = discord.Intents.default()
 intents.messages = True
 intents.guilds = True

@@ -218,19 +218,22 @@ def build_intros_embed(start_date, end_date):
 def setup_close_event(client):
     @tasks.loop(minutes=30)
     async def close_event():
-
+        print("en el close event")
         week = db.get_week_by_date(datetime.now(argentina_tz).date())
         if week:
+            print("Hay una week")
             return
         
         last_week = db.get_last_week()
         if last_week:
+            print("Hay semana para finalizar")
             db.end_week(last_week["id"])
             channel = client.get_channel(LOGS_CHANNEL_ID)
             if not channel:
                 channel = await client.fetch_channel(LOGS_CHANNEL_ID)
             await minimum(client, last_week)
 
+            print("finalizando...")
             db.end_week(last_week["id"])
 
     close_event.start()

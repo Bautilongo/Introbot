@@ -68,11 +68,17 @@ def get_util_commands(client: discord.Client):
 
     @app_commands.command(name="register_instructor", description="Te permite registrar un nuevo instructor")
     @app_commands.checks.has_permissions(ban_members=True)
-    @app_commands.describe(member="Discord ID del instructor a registrar", minimum="Mínimo semanal que tendrá")
-    async def register(interaction: Interaction, member: discord.Member, minimum: int):
+    @app_commands.describe(user="Discord ID del instructor a registrar", minimum="Mínimo semanal que tendrá")
+    async def register(interaction: Interaction, user: discord.User, minimum: int):
         await interaction.response.defer(thinking=True, ephemeral=True)
-        if not member:
+        if not user:
             await interaction.followup.send("`❌` Debes seleccionar un usuario válido.")
+            return
+
+        try:
+            member = await interaction.guild.fetch_member(user.id)
+        except Exception as e:
+            await interaction.followup.send("`❌` Ese usuario no está en el servidor.")
             return
 
         role = discord.utils.get(interaction.guild.roles, id=INSTRUCTOR_ROLE_ID)
