@@ -348,7 +348,7 @@ def get_orales_commands(client) -> app_commands.Command:
                 embed = discord.Embed(
                     title="Examen oral",
                     description=f"{interaction.user.mention} tomó el examen oral a <@{user_id}>",
-                    color=discord.Color.green()
+                    color=discord.Color.red()
                 )
 
                 # Opcional: agregar campos
