@@ -347,7 +347,7 @@ def get_orales_commands(client) -> app_commands.Command:
             if log_channel:
                 embed = discord.Embed(
                     title="Examen oral",
-                    description=f"{interaction.user} tomó el examen oral a <@{user_id}>",
+                    description=f"{interaction.user.mention} tomó el examen oral a <@{user_id}>",
                     color=discord.Color.green()
                 )
 
