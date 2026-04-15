@@ -369,7 +369,7 @@ def get_orales_commands(client) -> app_commands.Command:
             # Notificar en canal de desaprobados
             if failed_channel:
                 await failed_channel.send(
-                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().strftime('%d/%m/%Y')}\n`Motivo:` {note}"
+                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {datetime.now(argentina_tz).strftime('%d/%m/%Y')}\n`Motivo:` {note}"
                 )
 
             # Confirmar al ejecutor
