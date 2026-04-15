@@ -31,7 +31,7 @@ def build_intro_announce(intro_role, instructor_id, date, hour, last_day): # Per
 
     message = (f"""
     ## {intro_role.mention} \n
-Se les informa que el día {date.strftime("%d/%m")} se estará realizando una introducción a cargo de <@{instructor_id}> \n
+Se les informa que el día {date.strftime('%d/%m')} se estará realizando una introducción a cargo de <@{instructor_id}> \n
 Horario: {hour} \n\n
 **SEAN PUNTUALES!** \n
 Si entran  o salen dentro de la introducción tendran que rehacerla \n\n

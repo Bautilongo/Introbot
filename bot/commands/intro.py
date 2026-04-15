@@ -3,6 +3,7 @@ from discord import app_commands, Interaction
 import discord
 import re
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 import os
 from dotenv import load_dotenv
 
@@ -18,7 +19,7 @@ INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID"))
 
 
 # === Configuración de zona horaria (Argentina) ===
-argentina_tz = discord.utils.utcnow().astimezone().tzinfo
+argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
 # === Variable global para controlar si hay una intro activa ===
 current_intro = None
