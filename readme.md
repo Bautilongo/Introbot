@@ -131,12 +131,6 @@ CREATE TABLE daily_counts (
     UNIQUE(instructor_id, date)
     FOREIGN KEY(instructor_id) REFERENCES instructors(id)
 );
-CREATE TABLE sat_this_week (
-    user_id INTEGER NOT NULL,
-    week_id INTEGER NOT NULL,
-    sat BOOLEAN DEFAULT 0,
-    FOREIGN KEY(week_id) REFERENCES weeks(id)
-);
 CREATE TABLE users (
         id INTEGER PRIMARY KEY,
         username TEXT NOT NULL,

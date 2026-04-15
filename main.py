@@ -40,7 +40,7 @@ from bot.commands.orales import get_orales_commands
 from bot.commands.intro import get_intro_commands  # comandos intro_start / intro_finish
 from bot.commands.steam import get_steam_commands  # comandos relacionados a Steam Hex
 from bot.commands.util import get_util_commands  # comandos varios: /edit, /ping, etc.
-from bot.events.intro import setup_intro_event
+from bot.events.intro import setup_intro_event, ConfirmAssistanceButton
 from bot.events.date import setup_date_event
 from bot.events.week import setup_close_event
 from bot.events.week import IntroClaimView
@@ -97,6 +97,9 @@ class MyClient(discord.Client):
 
             view = IntroClaimView(start_date, end_date, self)
             self.add_view(view, message_id=message_id)
+
+        # Registrar items dinámicos persistentes (sobreviven reinicios)
+        self.add_dynamic_items(ConfirmAssistanceButton)
 
         # Sincronizar slash commands
         await self.tree.sync(guild=GUILD)

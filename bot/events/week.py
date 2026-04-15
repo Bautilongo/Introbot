@@ -110,7 +110,13 @@ class IntroClaimView(discord.ui.View):
                     if not is_valid_time(hour):
                         await modal_interaction.followup.send("`❌` Debes ingresar un horario válido en el formato HH:MM", ephemeral=True)
                         return
-                    
+
+                    # Si el día a reclamar es hoy, la hora no puede ser anterior a la actual
+                    if date_value == datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date():
+                        if time.fromisoformat(hour) <= datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).time():
+                            await modal_interaction.followup.send("`❌` No podés reclamar una hora que ya pasó.", ephemeral=True)
+                            return
+
                     instructor_id = interaction.user.id
                     claim_id = db.day_claim(instructor_id, hour, date_value)
                     if not claim_id:
@@ -128,7 +134,7 @@ class IntroClaimView(discord.ui.View):
 
                     await modal_interaction.message.edit(embed=build_intros_embed(self.start, self.end), view=self)
                     await modal_interaction.followup.send(
-                        f"`✅` Reclamaste el día {date_value} a las {hour}",
+                        f"`✅` Reclamaste el día {date_value.strftime('%d/%m/%Y')} a las {hour}",
                         ephemeral=True
                     )
             await interaction.response.send_modal(ClaimModal())
@@ -138,10 +144,41 @@ class IntroClaimView(discord.ui.View):
     def make_unactive_callback(self, date_value, instructor_id, helper_id, claim_id):
         async def callback(interaction: discord.Interaction):
             if interaction.user.id == instructor_id:
-                success = db.day_unclaim(interaction.user.id, claim_id)
-                if not success:
-                    await interaction.response.send_message(f"`❌` Hubo un problema cancelando este reclamo. Quizá ya fue alterado.", ephemeral=True)
+                # No se puede cancelar si la intro ya finalizó
+                intro_row = next((d for d in (db.get_occupied_days() or []) if d["id"] == claim_id), None)
+                if intro_row and intro_row["done"] == 1:
+                    await interaction.response.send_message("`❌` No podés cancelar una introducción que ya finalizó.", ephemeral=True)
                     return
+
+                announce_message_id = db.day_unclaim(interaction.user.id, claim_id)
+                if announce_message_id is None and db.get_occupied_days() is not None:
+                    # rowcount fue 0, significa que el claim ya fue alterado
+                    row_check = next(
+                        (d for d in (db.get_occupied_days() or []) if d["id"] == claim_id),
+                        None
+                    )
+                    if row_check and row_check["instructor_id"] is not None:
+                        await interaction.response.send_message(f"`❌` Hubo un problema cancelando este reclamo. Quizá ya fue alterado.", ephemeral=True)
+                        return
+
+                # Deshabilitar el mensaje de anuncio viejo si existía
+                if announce_message_id:
+                    try:
+                        announces_channel = discord.utils.get(interaction.guild.text_channels, id=int(os.getenv("ANNOUNCES_CHANNEL_ID")))
+                        if announces_channel:
+                            old_msg = await announces_channel.fetch_message(announce_message_id)
+                            disabled_view = discord.ui.View()
+                            disabled_btn = discord.ui.Button(
+                                label="Introducción cancelada",
+                                emoji="❌",
+                                style=discord.ButtonStyle.secondary,
+                                disabled=True
+                            )
+                            disabled_view.add_item(disabled_btn)
+                            await old_msg.edit(view=disabled_view)
+                    except Exception:
+                        pass  # si el mensaje ya no existe, no importa
+
                 for item in self.children:
                     if isinstance(item, discord.ui.Button) and item.custom_id == f"claim_{date_value.isoformat()}":
                         item.style = discord.ButtonStyle.success
@@ -227,7 +264,6 @@ def setup_close_event(client):
         last_week = db.get_last_week()
         if last_week:
             print("Hay semana para finalizar")
-            db.end_week(last_week["id"])
             channel = client.get_channel(LOGS_CHANNEL_ID)
             if not channel:
                 channel = await client.fetch_channel(LOGS_CHANNEL_ID)

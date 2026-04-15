@@ -13,6 +13,8 @@ load_dotenv()
 INTRO_CHANNEL_ID = int(os.getenv("INTRO_CHANNEL_ID"))
 STEAM_CHANNEL_ID = int(os.getenv("STEAM_CHANNEL_ID"))
 INTRO_ROLE_ID = int(os.getenv("INTRO_ROLE_ID"))
+HEAD_ROLE_ID = int(os.getenv("HEAD_ROLE_ID"))
+INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID"))
 
 
 # === Configuración de zona horaria (Argentina) ===
@@ -90,10 +92,31 @@ def get_intro_commands(client: discord.Client):
             await interaction.followup.send("`❌` No hay una introducción programada para el día de hoy.", ephemeral=True)
             return
 
+        if today_intro.get("done") == 1:
+            await interaction.followup.send("`❌` La introducción de hoy ya fue realizada.", ephemeral=True)
+            return
+
         allowed_ids = [today_intro["instructor_id"], today_intro["helper_id"]]
         if interaction.user.id not in allowed_ids:
             await interaction.followup.send("`❌` Solo el Encargado o el Ayudante de hoy pueden iniciar la introducción.", ephemeral=True)
             return
+
+        # Verificar que la hora actual esté dentro de ±1 hora de la hora pautada
+        intro_hour_str = today_intro.get("hour")
+        if intro_hour_str:
+            try:
+                parts = intro_hour_str.split(":")
+                scheduled_minutes = int(parts[0]) * 60 + int(parts[1])
+                now_dt = datetime.now(argentina_tz)
+                now_minutes = now_dt.hour * 60 + now_dt.minute
+                if abs(now_minutes - scheduled_minutes) > 60:
+                    await interaction.followup.send(
+                        f"`❌` Solo podés iniciar la introducción dentro de 1 hora de la hora pautada ({intro_hour_str}).",
+                        ephemeral=True
+                    )
+                    return
+            except Exception:
+                pass  # si no se puede parsear la hora, no se bloquea
 
         # Cerrar el canal de voz para el rol "Introducción"
         overwrite = voice_channel.overwrites_for(role)
@@ -166,8 +189,6 @@ def get_intro_commands(client: discord.Client):
             await interaction.followup.send("No hay introducción en curso.", ephemeral=True)
             return
 
-
-
         # Reabro el canal de voz
         voice_channel = discord.utils.get(interaction.guild.voice_channels, id=INTRO_CHANNEL_ID)
         role = discord.utils.get(interaction.guild.roles, id=INTRO_ROLE_ID)
@@ -189,7 +210,19 @@ def get_intro_commands(client: discord.Client):
         embed.set_footer(text=f"Finalizada por {interaction.user}", icon_url=interaction.user.display_avatar.url)
         await current_intro["message"].edit(embed=embed, view=None)
 
-        db.mark_today_intro_done()
+        # Reemplazar attendance: borrar la vieja y registrar quienes están en el canal de voz ahora
+        today_intro = db.get_today_intro()
+        if today_intro and today_intro.get("id"):
+            intro_id = today_intro["id"]
+            head_role = discord.utils.get(interaction.guild.roles, id=HEAD_ROLE_ID)
+            instructor_role = discord.utils.get(interaction.guild.roles, id=INSTRUCTOR_ROLE_ID)
+            attendees = [
+                m.id for m in voice_channel.members
+                if not m.bot
+                and (head_role not in m.roles if head_role else True)
+                and (instructor_role not in m.roles if instructor_role else True)
+            ]
+            db.set_intro_attendees(intro_id, attendees)
 
         db.mark_today_intro_done()
 

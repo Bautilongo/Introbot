@@ -263,6 +263,10 @@ def get_orales_commands(client) -> app_commands.Command:
             await interaction.followup.send("`❌` El ID debe ser un número válido.", ephemeral=True)
             return
 
+        if db.isinstructor(uid):
+            await interaction.followup.send("`❌` No se puede aprobar a un instructor.", ephemeral=True)
+            return
+
         instructor_id = interaction.user.id
         now: datetime = datetime.now(argentina_tz)
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
@@ -304,7 +308,7 @@ def get_orales_commands(client) -> app_commands.Command:
                     ephemeral=True
                 )
             elif "No se puede aprobar:" in str(e):
-                await interaction.folowup.send(f"`❌` El usuario <@{uid}> ya está registrado como aprobado.", ephemeral=True)
+                await interaction.followup.send(f"`❌` El usuario <@{uid}> ya está registrado como aprobado.", ephemeral=True)
             else:
                 await interaction.followup.send(
                     f"`❌` Error al registrar el aprobado: {e}",
@@ -330,6 +334,10 @@ def get_orales_commands(client) -> app_commands.Command:
             uid = int(user_id)
         except ValueError:
             await interaction.followup.send("`❌` El ID debe ser un número válido.", ephemeral=True)
+            return
+
+        if db.isinstructor(uid):
+            await interaction.followup.send("`❌` No se puede desaprobar a un instructor.", ephemeral=True)
             return
 
         instructor_id = interaction.user.id
@@ -361,7 +369,7 @@ def get_orales_commands(client) -> app_commands.Command:
             # Notificar en canal de desaprobados
             if failed_channel:
                 await failed_channel.send(
-                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().isoformat()}.\n`Motivo:` {note}"
+                    f"`❌` <@{uid}> | {uid} \n`Instructor:` <@{instructor_id}>\n`Fecha:` {now.date().strftime('%d/%m/%Y')}\n`Motivo:` {note}"
                 )
 
             # Confirmar al ejecutor
@@ -389,18 +397,18 @@ def get_orales_commands(client) -> app_commands.Command:
     )
     @app_commands.checks.has_permissions(ban_members=True)              
     async def minimum(interaction: discord.Interaction):
-        if db.isinstructor(interaction.user) == False:
-            await interaction.followup.send(f"`❌` No estás registrado como un instructor")
+        await interaction.response.defer(ephemeral=True)
+        if not db.isinstructor(interaction.user.id):
+            await interaction.followup.send("`❌` No estás registrado como un instructor", ephemeral=True)
             return
-        await interaction.response.defer()
         today = str(datetime.now(argentina_tz).date())
         count = db.get_count(interaction.user.id, today)
-        minimum = db.get_minimum(interaction.user.id)
-        if count >= minimum:
-            await interaction.followup.send(f"`✅` Ya cumpliste tu mínimo diario: vas {count} orales corregidos")
+        min_required = db.get_minimum(interaction.user.id)
+        if count >= min_required:
+            await interaction.followup.send(f"`✅` Ya cumpliste tu mínimo diario: vas {count} orales corregidos", ephemeral=True)
         else:
-            diff = count - minimum
-            await interaction.followup.send(f"`❌` Todavía no cumpliste tu mínimo diario: te faltan {diff} orales")
+            diff = min_required - count
+            await interaction.followup.send(f"`❌` Todavía no cumpliste tu mínimo diario: te faltan {diff} orales", ephemeral=True)
 
 # ================================
 # Slash command: /userweek
