@@ -39,6 +39,7 @@
                 <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">Inicio</a>
                 {% if not notinstructor %}
                 <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">Panel</a>
+                <a href="/weeks" class="nav-link {% if request.path == '/weeks' %}active{% endif %}">Semanas</a>
                 <a href="/instructor" class="nav-link {% if '/instructor' in request.path %}active{% endif %}">Tu
                     perfil</a>
                 <button class="nav-link nav-search-btn" id="searchToggle" onclick="toggleSearch()" title="Buscar">

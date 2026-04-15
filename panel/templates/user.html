@@ -81,4 +81,40 @@
     }
 </script>
 
+{% if intros %}
+<div class="section-header" style="margin-top: 2rem;">
+    <h3>Introducciones a las que asistió</h3>
+    <span class="count-badge">{{ intros | length }}</span>
+</div>
+<div class="submissions-card">
+    {% set weekdays = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"] %}
+    {% for intro in intros %}
+    <div class="submission-row" style="align-items: center;">
+        {% if intro.instructor_avatar %}
+        <img src="{{ intro.instructor_avatar }}" alt="{{ intro.instructor_name }}" class="row-avatar">
+        {% else %}
+        <div class="row-avatar row-avatar--placeholder"></div>
+        {% endif %}
+
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-name" style="font-weight: 600;">{{ weekdays[intro.date.weekday()] }} {{ intro.date.strftime('%d/%m/%Y') }}</span>
+                {% if intro.hour %}
+                <span class="row-userid">{{ intro.hour }}hs</span>
+                {% endif %}
+                {% if intro.instructor_name %}
+                <span class="row-label">@{{ intro.instructor_name }}</span>
+                {% endif %}
+                {% if intro.done %}
+                <span class="status-pill status-pill--passed">finalizada</span>
+                {% else %}
+                <span class="status-pill status-pill--failed">pendiente</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 {% endblock %}

@@ -276,17 +276,24 @@ def user_view(target_id):
         date_tomorrow = None
 
     rows = get_usersubmissions(target_id, date)
-    
+    intros = db.get_user_intros(int(target_id))
+    # Convertir fechas a date y IDs a str para el template
+    for intro in intros:
+        intro["date"] = datetime.fromisoformat(intro["date"]).date()
+        if intro.get("instructor_id") is not None:
+            intro["instructor_id"] = str(intro["instructor_id"])
+
     return render_template(
-        "user.html", 
-        user=user, 
-        target=target, 
-        rows=rows, 
-        admin=admin, 
+        "user.html",
+        user=user,
+        target=target,
+        rows=rows,
+        intros=intros,
+        admin=admin,
         perms=True,
-        date_yesterday=date_yesterday.isoformat(), 
-        date=date.strftime("%d/%m/%Y"), 
-        date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None, 
+        date_yesterday=date_yesterday.isoformat(),
+        date=date.strftime("%d/%m/%Y"),
+        date_tomorrow=date_tomorrow.isoformat() if date_tomorrow else None,
         today=today
     )
 
@@ -298,10 +305,40 @@ def user_redirect():
         return redirect(url_for("user_view", target_id=target_id))
     return redirect(url_for("dashboard"))
 
+@app.route("/weeks")
+@login_required
+def weeks():
+    user = session.get("user")
+    admin = session.get("ban_members", False)
+    weeks_data = db.get_all_weeks_summary()
+    # Convertir fechas de string a date para strftime en el template
+    for week in weeks_data:
+        week["date_start"] = date.fromisoformat(week["date_start"])
+        week["date_end"] = date.fromisoformat(week["date_end"])
+        for inst in week["instructors"]:
+            inst["id"] = str(inst["id"])
+        for intro in week["intros"]:
+            intro["date"] = date.fromisoformat(intro["date"])
+    return render_template("weeks.html", user=user, admin=admin, weeks=weeks_data)
+
 @app.route("/logout")
 def logout():
     session.pop("user", None)
     return redirect(url_for("index"))
+
+@app.route("/api/intro/<int:intro_id>")
+@login_required_API
+def api_intro_detail(intro_id):
+    intro = db.get_intro_detail(intro_id)
+    if intro is None:
+        return jsonify({"error": "not found"}), 404
+    # Discord IDs son int64 — convertir a string para evitar pérdida de precisión en JS
+    for field in ("instructor_id", "helper_id"):
+        if intro.get(field) is not None:
+            intro[field] = str(intro[field])
+    for att in intro.get("attendees", []):
+        att["user_id"] = str(att["user_id"])
+    return jsonify(intro)
 
 @app.route("/db")
 @login_required
