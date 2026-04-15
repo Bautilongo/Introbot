@@ -490,7 +490,7 @@ def get_today_intro():
     today = datetime.now(argentina_tz).date().isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, instructor_id, helper_id, hour, done FROM week_introductions WHERE date = ?", (today,))
+        cursor.execute("SELECT id, instructor_id, helper_id, hour, done, message_id FROM week_introductions WHERE date = ?", (today,))
         row = cursor.fetchone()
         return dict(row) if row else None
     

@@ -227,6 +227,24 @@ def get_intro_commands(client: discord.Client):
 
         db.mark_today_intro_done()
 
+        # Deshabilitar el mensaje de anuncio
+        if today_intro and today_intro.get("message_id"):
+            try:
+                announces_channel = discord.utils.get(interaction.guild.text_channels, id=int(os.getenv("ANNOUNCES_CHANNEL_ID")))
+                if announces_channel:
+                    old_msg = await announces_channel.fetch_message(today_intro["message_id"])
+                    disabled_view = discord.ui.View()
+                    disabled_btn = discord.ui.Button(
+                        label="Introducción finalizada",
+                        emoji="❌",
+                        style=discord.ButtonStyle.secondary,
+                        disabled=True
+                    )
+                    disabled_view.add_item(disabled_btn)
+                    await old_msg.edit(view=disabled_view)
+            except Exception:
+                pass  # si el mensaje ya no existe, no importa
+
         # Limpio estado
         current_intro = None
         await interaction.followup.send("Introducción finalizada y canal abierto.", ephemeral=True)
