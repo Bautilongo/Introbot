@@ -70,6 +70,18 @@ class MyClient(discord.Client):
     def __init__(self, *, intents: discord.Intents):
         super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)  # árbol de comandos slash
+        self.tree.on_error = self.on_app_command_error  # manejar errores globales de comandos slash
+
+    async def on_app_command_error(self, interaction, error):
+            if isinstance(error, app_commands.MissingPermissions):
+                msg = "`⛔` No tenés permisos para usar este comando!"
+            else:
+                msg = "`❌` Ocurrió un error"
+
+            if not interaction.response.is_done():
+                await interaction.response.send_message(msg, ephemeral=True)
+            else:
+                await interaction.followup.send(msg, ephemeral=True)
 
     async def setup_hook(self):
 
