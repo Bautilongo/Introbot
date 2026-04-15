@@ -293,8 +293,8 @@ def get_count(instructor_id, date) -> int:
         with get_db() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, date))
-            count = cursor.fetchone()[0]
-            return count
+            row = cursor.fetchone()
+            return row["count"] if row is not None else 0
     except Exception as e:
         print(e)
 
@@ -303,7 +303,7 @@ def isinstructor(instructor_id) -> bool:
         try:
             cursor = conn.cursor()
             cursor.execute("SELECT id FROM instructors WHERE id = ?", (instructor_id,))
-            row = cursor.fetchone()[0]
+            row = cursor.fetchone()
             if row is not None:
                 return True
             else: 
@@ -372,12 +372,25 @@ def day_unclaim(instructor_id, claim_id):
     with get_db() as conn:
         try:
             cursor = conn.cursor()
-            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, helper_id = NULL, hour = NULL, done = 0, announced = 0 WHERE id = ? AND instructor_id = ?", (claim_id, instructor_id))
+            # Obtener message_id del anuncio antes de resetear
+            cursor.execute("SELECT message_id FROM week_introductions WHERE id = ? AND instructor_id = ?", (claim_id, instructor_id))
+            row = cursor.fetchone()
+            if not row:
+                return None  # no existe o no pertenece a este instructor
+            announce_message_id = row["message_id"]
+
+            # Limpiar asistencias registradas para esta intro
+            cursor.execute("DELETE FROM attendance WHERE intro_id = ?", (claim_id,))
+
+            # Resetear el día
+            cursor.execute("UPDATE week_introductions SET instructor_id = NULL, helper_id = NULL, hour = NULL, done = 0, announced = 0, message_id = NULL WHERE id = ? AND instructor_id = ?", (claim_id, instructor_id))
             conn.commit()
-            return cursor.rowcount > 0
+            if cursor.rowcount == 0:
+                return None
+            return announce_message_id  # puede ser None si nunca se anunció
         except Exception as e:
             print(e)
-            return False
+            return None
 
 def day_claim_helper(user_id, claim_id):
     with get_db() as conn:
@@ -477,7 +490,7 @@ def get_today_intro():
     today = datetime.now(argentina_tz).date().isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT instructor_id, helper_id FROM week_introductions WHERE date = ?", (today,))
+        cursor.execute("SELECT id, instructor_id, helper_id, hour, done FROM week_introductions WHERE date = ?", (today,))
         row = cursor.fetchone()
         return dict(row) if row else None
     
@@ -491,10 +504,8 @@ def overlaps_week(start_date: date, end_date: date):
             existing_end = datetime.strptime(row["date_end"], "%Y-%m-%d").date()
             # Si hay superposición
             if not (end_date < existing_start or start_date > existing_end):
-                # cursor.execute("PRAGMA database_list;")
-                # print(cursor.fetchall())
                 return True
-            return False
+        return False
 
 def get_instructors_week(week):
     with get_db() as conn:
@@ -618,3 +629,22 @@ def end_week(week: int):
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("UPDATE weeks SET ended = 1 WHERE id = ?", (week,))
+
+def get_intro_attendees(intro_id: int) -> list:
+    """Devuelve la lista de user_id que confirmaron asistencia a una intro."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT user_id FROM attendance WHERE intro_id = ?", (intro_id,))
+        return [row["user_id"] for row in cursor.fetchall()]
+
+def set_intro_attendees(intro_id: int, user_ids: list):
+    """Reemplaza la attendance de una intro con la lista de user_ids dada."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM attendance WHERE intro_id = ?", (intro_id,))
+        for uid in user_ids:
+            cursor.execute(
+                "INSERT INTO attendance (intro_id, user_id) VALUES (?, ?)",
+                (intro_id, uid)
+            )
+

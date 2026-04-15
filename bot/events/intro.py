@@ -3,6 +3,7 @@ import discord
 from datetime import datetime, timedelta, time, date
 import asyncio
 import pytz
+import re
 from dotenv import load_dotenv
 from zoneinfo import ZoneInfo
 import os
@@ -30,7 +31,7 @@ def build_intro_announce(intro_role, instructor_id, date, hour, last_day): # Per
 
     message = (f"""
     ## {intro_role.mention} \n
-Se les informa que el día {date.strftime("%d/%m")} se estará realizando una introducción a cargo de <@{instructor_id}> \n
+Se les informa que el día {date.strftime('%d/%m')} se estará realizando una introducción a cargo de <@{instructor_id}> \n
 Horario: {hour} \n\n
 **SEAN PUNTUALES!** \n
 Si entran  o salen dentro de la introducción tendran que rehacerla \n\n
@@ -63,7 +64,7 @@ async def intro_event(client):
             await general.send(f"{instructor_role.mention}, no hay una introducción registrada para hoy. Por favor, reclamen el día en <#{INTRO_PANEL_CHANNEL_ID}> lo más pronto posible.")
         else:
             print("NO SE ENCONTRO GENERAL")
-    elif t and today_occupied and not done:
+    elif today_occupied and not done and t:
         # Se manda un mensaje a anuncios informando la introducción
         guild = client.get_guild(GUILD_ID)
         if not guild:
@@ -98,6 +99,14 @@ def setup_intro_event(client):
 def check_time() -> bool:
     current_time = datetime.now(ARG_TZ).time()
     return current_time >= time(16, 0)
+
+def check_intro_time(hour_str: str) -> bool:
+    """Devuelve True si ya llegó o superó la hora pautada de la intro."""
+    try:
+        scheduled = time.fromisoformat(hour_str)
+        return datetime.now(ARG_TZ).time() >= scheduled
+    except Exception:
+        return False
 
 def check_today_occupied(days): # Devuelve la información de la introducción o None si no está registrada
     if not days:
@@ -143,34 +152,40 @@ def check_last_day(id) -> bool: # Checkea si el día es el último de la semana
             return False
 
 #
-# VIEW PARA ASISTENCIA
+# BUTTON / VIEW PARA ASISTENCIA
+# Usa DynamicItem para sobrevivir reinicios del bot
 #
+
+class ConfirmAssistanceButton(discord.ui.DynamicItem[discord.ui.Button], template=r'attendance:(?P<id>[0-9]+)'):
+    def __init__(self, intro_id: int):
+        self.intro_id: int = intro_id
+        super().__init__(
+            discord.ui.Button(
+                label="Confirmar asistencia",
+                emoji="✅",
+                style=discord.ButtonStyle.success,
+                custom_id=f"attendance:{intro_id}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.Button, match: re.Match[str], /):
+        intro_id = int(match["id"])
+        return cls(intro_id)
+
+    async def callback(self, interaction: discord.Interaction):
+        try:
+            already_assisted = db.toggle_attendance(interaction.user.id, self.intro_id)
+            if already_assisted:
+                await interaction.response.send_message("`❌` Cancelaste tu asistencia a la introducción de hoy", ephemeral=True)
+            else:
+                await interaction.response.send_message("`✅` Confirmaste la asistencia para la introducción de hoy", ephemeral=True)
+        except ValueError as e:
+            await interaction.response.send_message(f"`❌` {str(e)}", ephemeral=True)
+
 
 class ConfirmAssistance(discord.ui.View):
     def __init__(self, intro_id):
         super().__init__(timeout=None)
         self.intro_id = intro_id
-        
-        button = discord.ui.Button(
-            label="Confirmar asistencia",
-            emoji="✅",
-            style=discord.ButtonStyle.success
-        )
-
-        button.callback = self.make_callback()
-
-        self.add_item(button)
-
-
-    def make_callback(self):
-        async def callback(interaction: discord.Interaction):
-            try:
-                already_assisted = db.toggle_attendance(interaction.user.id, self.intro_id)
-                if already_assisted:
-                    await interaction.response.send_message("`❌` Cancelaste tu asistencia a la introducción de hoy", ephemeral=True)
-                else:
-                    await interaction.response.send_message("`✅` Confirmaste la asistencia para la introducción de hoy", ephemeral=True)
-            except ValueError as e:
-                await interaction.response.send_message(f"`❌` {str(e)}", ephemeral=True)
-
-        return callback
+        self.add_item(ConfirmAssistanceButton(intro_id))

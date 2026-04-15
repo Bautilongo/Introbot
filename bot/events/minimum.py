@@ -57,19 +57,21 @@ def build_message(instructors_week, week):
     
     for row in instructors_week:
         instructor_id = row["instructor"]["id"]
-        field_header = f"**Resumen de la semana de <@{instructor_id}>**\n\n"
+        minimum_val = row["instructor"]["minimum"]
+        counts = row["counts"]
+        total = sum(c["count"] for c in counts)
+        met_minimum = total >= minimum_val
+        status_icon = "✅" if met_minimum else "❌"
+
+        field_header = f"**{status_icon} <@{instructor_id}>** \u2014 {total}/{minimum_val} orales\n\n"
         field_content = ""
-        counts = row["counts"] # Esta es la lista de dicts: [{"date": "...", "count": ...}, ...]
         
         for day in weekdays:
             day_iso = day.isoformat()
             # Buscar si el instructor tiene un registro para este día
             entry_data = next((c for c in counts if c["date"] == day_iso), None)
             
-            if entry_data:
-                count_val = entry_data["count"]
-            else:
-                count_val = 0
+            count_val = entry_data["count"] if entry_data else 0
             
             # Construir la línea para el día actual
             date_display = day.strftime("%d/%m")
