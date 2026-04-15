@@ -1,0 +1,218 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<h1>Historial de semanas</h1>
+
+{% if not weeks %}
+<div class="active-week-banner"
+    style="background: rgba(88,101,242,0.1); border-left: 4px solid #5865F2; padding: 12px; margin-bottom: 20px; border-radius: 4px;">
+    <strong>ℹ️ No hay semanas registradas.</strong>
+</div>
+{% endif %}
+
+{% for week in weeks %}
+<div class="submissions-card" style="margin-bottom: 2rem;">
+
+    <!-- Cabecera de la semana -->
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.07);">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <span style="font-weight: 700; font-size: 1.05rem;">
+                {{ week.date_start.strftime('%d/%m/%Y') }} — {{ week.date_end.strftime('%d/%m/%Y') }}
+            </span>
+            {% if week.ended %}
+            <span class="status-pill status-pill--failed" style="font-size: 0.7rem;">Finalizada</span>
+            {% else %}
+            <span class="status-pill status-pill--passed" style="font-size: 0.7rem;">Activa</span>
+            {% endif %}
+        </div>
+        <a href="/dashboard?summary=true&date={{ week.date_start.isoformat() }}" class="btn-row" style="text-decoration: none; font-size: 0.8rem;">
+            Ver en panel
+        </a>
+    </div>
+
+    <!-- Instructores -->
+    <div style="padding: 0.75rem 1.25rem;">
+        <div class="section-header" style="margin-bottom: 0.5rem;">
+            <h3 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">Instructores</h3>
+        </div>
+        {% if week.instructors %}
+        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+            {% for inst in week.instructors %}
+            {% if inst.total_count > 0 or inst.minimum > 0 %}
+            <div class="submission-row" style="padding: 0.5rem 0.75rem; align-items: center;">
+                {% if inst.avatar %}
+                <img src="{{ inst.avatar }}" alt="{{ inst.username }}" class="row-avatar" style="width: 36px; height: 36px;">
+                {% else %}
+                <div class="row-avatar row-avatar--placeholder" style="width: 36px; height: 36px;"></div>
+                {% endif %}
+                <div class="row-details" style="flex: 1; display: flex; flex-direction: column; gap: 0.15rem;">
+                    <a href="/instructor/{{ inst.id }}" class="discord-mention" style="font-size: 0.85rem; width: fit-content;">@{{ inst.username }}</a>
+                    <span style="font-size: 0.65rem; color: var(--text-muted);">{{ inst.id }}</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    {% if inst.total_count >= inst.minimum %}
+                    <span style="color: #57f287; font-weight: 700; font-size: 0.95rem;">✅ {{ inst.total_count }}/{{ inst.minimum }}</span>
+                    {% else %}
+                    <span style="color: #ed4245; font-weight: 700; font-size: 0.95rem;">❌ {{ inst.total_count }}/{{ inst.minimum }}</span>
+                    {% endif %}
+                    <span style="color: var(--text-muted); font-size: 0.75rem;">orales</span>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <span style="color: var(--text-muted); font-size: 0.85rem;">Sin registros de instructores.</span>
+        {% endif %}
+    </div>
+
+    <!-- Introducciones -->
+    {% if week.intros %}
+    <div style="padding: 0.5rem 1.25rem 0.75rem;">
+        <div class="section-header" style="margin-bottom: 0.5rem;">
+            <h3 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">Introducciones</h3>
+            <span class="count-badge">{{ week.intros | length }}</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+            {% set weekdays = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"] %}
+            {% for intro in week.intros %}
+            <button onclick="openIntroModal({{ intro.id }})"
+                style="display: flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.35rem 0.65rem; font-size: 0.82rem; cursor: pointer; color: inherit; transition: background 0.15s, border-color 0.15s;"
+                onmouseover="this.style.background='rgba(88,101,242,0.15)'; this.style.borderColor='rgba(88,101,242,0.5)'"
+                onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.borderColor='rgba(255,255,255,0.08)'">
+                {% if intro.done %}
+                <span style="color: #57f287;">✅</span>
+                {% else %}
+                <span style="color: #fee75c;">⏳</span>
+                {% endif %}
+                <span style="font-weight: 600;">{{ weekdays[intro.date.weekday()] }} {{ intro.date.strftime('%d/%m') }}</span>
+                {% if intro.hour %}
+                <span style="color: var(--text-muted);">{{ intro.hour }}hs</span>
+                {% endif %}
+                {% if intro.instructor_name %}
+                <span style="color: var(--text-muted);">· @{{ intro.instructor_name }}</span>
+                {% endif %}
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endfor %}
+
+<!-- Modal de intro -->
+<style>
+    #intro-modal {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        margin: 0;
+    }
+    #intro-modal::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(2px);
+    }
+</style>
+<dialog id="intro-modal" style="background: var(--bg-secondary, #1e2025); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 0; color: var(--text-primary, #e3e5e8); max-width: 480px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.5);">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.07);">
+        <div>
+            <span id="modal-title" style="font-weight: 700; font-size: 1rem;"></span>
+            <span id="modal-badge" style="margin-left: 0.6rem; font-size: 0.72rem;"></span>
+        </div>
+        <button onclick="document.getElementById('intro-modal').close()" style="background: none; border: none; color: var(--text-muted, #a3a6aa); font-size: 1.2rem; cursor: pointer; line-height: 1;">✕</button>
+    </div>
+    <div style="padding: 1rem 1.25rem;">
+        <div id="modal-meta" style="font-size: 0.82rem; color: var(--text-muted, #a3a6aa); margin-bottom: 0.75rem;"></div>
+        <h4 style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted, #a3a6aa); margin: 0 0 0.6rem;">Asistentes</h4>
+        <div id="modal-attendees" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 320px; overflow-y: auto;"></div>
+        <div id="modal-empty" style="display:none; color: var(--text-muted, #a3a6aa); font-size: 0.85rem;">Sin asistentes registrados.</div>
+        <div id="modal-loading" style="color: var(--text-muted, #a3a6aa); font-size: 0.85rem;">Cargando…</div>
+    </div>
+</dialog>
+
+<script>
+async function openIntroModal(introId) {
+    const modal = document.getElementById('intro-modal');
+    const title = document.getElementById('modal-title');
+    const badge = document.getElementById('modal-badge');
+    const meta = document.getElementById('modal-meta');
+    const attendeesEl = document.getElementById('modal-attendees');
+    const emptyEl = document.getElementById('modal-empty');
+    const loadingEl = document.getElementById('modal-loading');
+
+    // Reset
+    title.textContent = '';
+    badge.textContent = '';
+    meta.textContent = '';
+    attendeesEl.innerHTML = '';
+    emptyEl.style.display = 'none';
+    loadingEl.style.display = 'block';
+    modal.showModal();
+
+    try {
+        const res = await fetch(`/api/intro/${introId}`);
+        if (!res.ok) throw new Error('Error al cargar');
+        const data = await res.json();
+
+        const weekdays = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
+        const d = new Date(data.date + 'T00:00:00');
+        const dayName = weekdays[d.getDay() === 0 ? 6 : d.getDay() - 1];
+        const dateStr = d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+        title.textContent = `${dayName} ${dateStr}${data.hour ? ' · ' + data.hour + 'hs' : ''}`;
+
+        if (data.done) {
+            badge.innerHTML = '<span class="status-pill status-pill--passed" style="font-size:0.7rem;">Finalizada</span>';
+        } else {
+            badge.innerHTML = '<span class="status-pill status-pill--failed" style="font-size:0.7rem;">Pendiente</span>';
+        }
+
+        const metaParts = [];
+        if (data.instructor_name) metaParts.push(`Instructor: @${data.instructor_name}`);
+        if (data.helper_name) metaParts.push(`Helper: @${data.helper_name}`);
+        meta.textContent = metaParts.join('  ·  ');
+
+        loadingEl.style.display = 'none';
+
+        if (!data.attendees || data.attendees.length === 0) {
+            emptyEl.style.display = 'block';
+        } else {
+            data.attendees.forEach(att => {
+                const row = document.createElement('a');
+                row.href = `/user/${att.user_id}`;
+                row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:0.6rem; padding:0.4rem 0.6rem; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.05); text-decoration:none; color:inherit; transition:background 0.15s, border-color 0.15s;';
+                row.onmouseover = () => { row.style.background = 'rgba(88,101,242,0.15)'; row.style.borderColor = 'rgba(88,101,242,0.4)'; };
+                row.onmouseout  = () => { row.style.background = 'rgba(255,255,255,0.05)'; row.style.borderColor = 'rgba(255,255,255,0.05)'; };
+
+                const avatarHtml = att.avatar
+                    ? `<img src="${att.avatar}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.1);" alt="">`
+                    : `<div style="width:32px;height:32px;border-radius:50%;background:rgba(88,101,242,0.3);display:flex;align-items:center;justify-content:center;font-size:8px;">?</div>`;
+
+                const name = att.username ? att.username : `${att.user_id}`;
+                row.innerHTML = `
+                    <div style="display:flex;align-items:center;gap:0.6rem;">
+                        ${avatarHtml}
+                        <div style="display:flex;flex-direction:column;">
+                            <span class="discord-mention" style="font-size:0.78rem;width:fit-content;">@${name}</span>
+                            <span style="font-size:0.65rem;color:var(--text-muted,#a3a6aa);margin-top:1px;">${att.user_id}</span>
+                        </div>
+                    </div>
+                    <span style="font-size:0.7rem;color:var(--text-muted,#a3a6aa);flex-shrink:0;">Ver usuario →</span>
+                `;
+                attendeesEl.appendChild(row);
+            });
+        }
+    } catch (e) {
+        loadingEl.textContent = 'Error al cargar los datos.';
+    }
+}
+
+// Cerrar al click en el backdrop
+document.getElementById('intro-modal').addEventListener('click', function(e) {
+    if (e.target === this) this.close();
+});
+</script>
+
+{% endblock %}

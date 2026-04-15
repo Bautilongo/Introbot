@@ -630,12 +630,82 @@ def end_week(week: int):
         cursor = conn.cursor()
         cursor.execute("UPDATE weeks SET ended = 1 WHERE id = ?", (week,))
 
+def get_all_weeks_summary():
+    """Devuelve todas las semanas con totales por instructor e intros."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, date_start, date_end, kind, ended FROM weeks ORDER BY date_start DESC")
+        weeks = [dict(row) for row in cursor.fetchall()]
+
+        for week in weeks:
+            cursor.execute("""
+            SELECT
+                i.id,
+                i.username,
+                i.minimum,
+                u.avatar,
+                COALESCE(SUM(d.count), 0) as total_count
+            FROM instructors i
+            LEFT JOIN users u ON i.id = u.id
+            LEFT JOIN daily_counts d
+                ON d.instructor_id = i.id
+                AND d.date >= ?
+                AND d.date <= ?
+            GROUP BY i.id
+            ORDER BY total_count DESC
+            """, (week["date_start"], week["date_end"]))
+            week["instructors"] = [dict(row) for row in cursor.fetchall()]
+
+            cursor.execute("""
+            SELECT wi.id, wi.date, wi.hour, wi.done, wi.instructor_id,
+                   u.username as instructor_name
+            FROM week_introductions wi
+            LEFT JOIN users u ON wi.instructor_id = u.id
+            WHERE wi.week_id = ?
+            AND wi.instructor_id IS NOT NULL
+            ORDER BY wi.date ASC
+            """, (week["id"],))
+            week["intros"] = [dict(row) for row in cursor.fetchall()]
+
+        return weeks
+
 def get_intro_attendees(intro_id: int) -> list:
     """Devuelve la lista de user_id que confirmaron asistencia a una intro."""
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT user_id FROM attendance WHERE intro_id = ?", (intro_id,))
         return [row["user_id"] for row in cursor.fetchall()]
+
+def get_intro_detail(intro_id: int):
+    """Devuelve el detalle de una intro (info + asistentes con username/avatar)."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT wi.id, wi.date, wi.hour, wi.done,
+                   wi.instructor_id, wi.helper_id,
+                   u_inst.username AS instructor_name,
+                   u_inst.avatar   AS instructor_avatar,
+                   u_help.username AS helper_name,
+                   u_help.avatar   AS helper_avatar
+            FROM week_introductions wi
+            LEFT JOIN users u_inst ON u_inst.id = wi.instructor_id
+            LEFT JOIN users u_help ON u_help.id = wi.helper_id
+            WHERE wi.id = ?
+        """, (intro_id,))
+        row = cursor.fetchone()
+        if not row:
+            return None
+        intro = dict(row)
+
+        cursor.execute("""
+            SELECT a.user_id, u.username, u.avatar
+            FROM attendance a
+            LEFT JOIN users u ON u.id = a.user_id
+            WHERE a.intro_id = ?
+            ORDER BY u.username
+        """, (intro_id,))
+        intro["attendees"] = [dict(r) for r in cursor.fetchall()]
+        return intro
 
 def set_intro_attendees(intro_id: int, user_ids: list):
     """Reemplaza la attendance de una intro con la lista de user_ids dada."""
@@ -647,4 +717,21 @@ def set_intro_attendees(intro_id: int, user_ids: list):
                 "INSERT INTO attendance (intro_id, user_id) VALUES (?, ?)",
                 (intro_id, uid)
             )
+
+def get_user_intros(user_id: int) -> list:
+    """Devuelve todas las intros a las que asistió el usuario, con info del instructor."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT wi.id, wi.date, wi.hour, wi.done,
+                   wi.instructor_id,
+                   u_inst.username AS instructor_name,
+                   u_inst.avatar   AS instructor_avatar
+            FROM attendance a
+            JOIN week_introductions wi ON wi.id = a.intro_id
+            LEFT JOIN users u_inst ON u_inst.id = wi.instructor_id
+            WHERE a.user_id = ?
+            ORDER BY wi.date DESC
+        """, (user_id,))
+        return [dict(row) for row in cursor.fetchall()]
 
