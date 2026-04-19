@@ -280,7 +280,7 @@ def setup_close_event(client):
 
 def is_valid_time(s):
     try:
-        time.fromisoformat(s)
+        time.strptime(s, "%H:%M")
         return True
     except ValueError:
         return False
