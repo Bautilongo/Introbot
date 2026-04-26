@@ -113,7 +113,7 @@ class IntroClaimView(discord.ui.View):
 
                     # Si el día a reclamar es hoy, la hora no puede ser anterior a la actual
                     if date_value == datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date():
-                        if time.fromisoformat(hour) <= datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).time():
+                        if datetime.strptime(hour, "%H:%M") <= datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).time():
                             await modal_interaction.followup.send("`❌` No podés reclamar una hora que ya pasó.", ephemeral=True)
                             return
 
