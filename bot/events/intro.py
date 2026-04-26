@@ -32,7 +32,7 @@ def build_intro_announce(intro_role, instructor_id, date, hour, last_day): # Per
     message = (f"""
     ## {intro_role.mention} \n
 Se les informa que el día {date.strftime('%d/%m')} se estará realizando una introducción a cargo de <@{instructor_id}> \n
-Horario: {hour} \n\n
+Horario: `{hour}` \n\n
 **SEAN PUNTUALES!** \n
 Si entran  o salen dentro de la introducción tendran que rehacerla \n\n
 Por favor, antes de asistir, enviar su STEAM HEXADECIMAL a <#1329623820792889427> \n\n
@@ -98,7 +98,7 @@ def setup_intro_event(client):
 
 def check_time() -> bool:
     current_time = datetime.now(ARG_TZ).time()
-    return current_time >= time(16, 0)
+    return current_time >= time(0, 0)
 
 def check_intro_time(hour_str: str) -> bool:
     """Devuelve True si ya llegó o superó la hora pautada de la intro."""
