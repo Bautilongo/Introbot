@@ -98,7 +98,7 @@ def setup_intro_event(client):
 
 def check_time() -> bool:
     current_time = datetime.now(ARG_TZ).time()
-    return current_time >= time(0, 0)
+    return current_time >= time(16, 0)
 
 def check_intro_time(hour_str: str) -> bool:
     """Devuelve True si ya llegó o superó la hora pautada de la intro."""
