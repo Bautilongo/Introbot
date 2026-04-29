@@ -33,7 +33,7 @@ async def minimum(client, week):
     # Enviar los mensajes uno por uno
     for msg in messages:
         await channel.send(msg)
-    await channel.send("[Ver detalles](<https://xenomorphyk.one/weeks>)")
+    await channel.send("[**Ver detalles**](<https://xenomorphyk.one/weeks>)")
 
 #
 # Función para armar el mensaje
@@ -51,7 +51,7 @@ def build_message(instructors_week, week):
         for i in range((end_date - start_date).days + 1)
     ]
             
-    header = f"## Resumen de la semana `{start_date.strftime('%d/%m')}`-`{end_date.strftime('%d/%m')}` \n\n"
+    header = f"## Resumen de la semana `{start_date.strftime('%d/%m')}` - `{end_date.strftime('%d/%m')}` \n\n"
     
     messages = []
     current_content = header
@@ -77,7 +77,7 @@ def build_message(instructors_week, week):
             met_minimum = count_val >= minimum_val
             status_icon = "✅" if met_minimum else "❌"
 
-            entry = f"`{status_icon} {date_display}`: {count_val}/{minimum_val} **[ver](<https://xenomorphyk.one/instructor/{instructor_id}?date={day_iso}>)**\n"
+            entry = f"{status_icon} `{date_display}`: {count_val}/{minimum_val} **[ver](<https://xenomorphyk.one/instructor/{instructor_id}?date={day_iso}>)**\n"
             field_content += entry
         
         instructor_summary = field_header + field_content + "\n"
