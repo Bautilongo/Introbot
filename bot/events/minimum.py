@@ -75,7 +75,7 @@ def build_message(instructors_week, week):
             # Construir la línea para el día actual
             date_display = day.strftime("%d/%m")
             met_minimum = count_val >= minimum_val
-            status_icon = "✅" if met_minimum else "❌"
+            status_icon = "<:tickardo:1499099124971212910>" if met_minimum else "<:nop:1499099093786427532>"
 
             entry = f"{status_icon} `{date_display}`: {count_val}/{minimum_val} **[ver](<https://xenomorphyk.one/instructor/{instructor_id}?date={day_iso}>)**\n"
             field_content += entry
