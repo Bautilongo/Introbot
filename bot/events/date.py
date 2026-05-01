@@ -47,7 +47,7 @@ def setup_date_event(client):
             # o sea la semana está bien creada
             range_ = next((i for i, r in enumerate(week_ranges) if start_day and end_day in r), None)
 
-            if not range_:
+            if range_ is None:
                 channel = client.get_channel(LOGS_CHANNEL_ID)
                 if not channel:
                     channel = client.fetch_channel(LOGS_CHANNEL_ID)
