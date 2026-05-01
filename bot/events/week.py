@@ -89,7 +89,7 @@ class IntroClaimView(discord.ui.View):
         async def callback(interaction: discord.Interaction):
 
             # Prevent claiming a past day
-            if date_value < datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date():
+            if date_value < datetime.now(argentina_tz).date():
                 await interaction.response.send_message("`❌` No puedes reclamar un día que ya pasó.", ephemeral=True)
                 return
 
@@ -112,8 +112,8 @@ class IntroClaimView(discord.ui.View):
                         return
 
                     # Si el día a reclamar es hoy, la hora no puede ser anterior a la actual
-                    if date_value == datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date():
-                        if datetime.strptime(hour, "%H:%M") <= datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).time():
+                    if date_value == datetime.now(argentina_tz).date():
+                        if datetime.strptime(hour, "%H:%M").time() <= datetime.now(argentina_tz).time():
                             await modal_interaction.followup.send("`❌` No podés reclamar una hora que ya pasó.", ephemeral=True)
                             return
 
