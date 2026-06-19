@@ -107,18 +107,19 @@ class IntroClaimView(discord.ui.View):
                 async def on_submit(modal_self, modal_interaction: discord.Interaction):
                     await modal_interaction.response.defer()
                     hour = modal_self.hora_input.value.strip()
-                    if not is_valid_time(hour):
+                    time_ = valid_time(hour)
+                    if not time_:
                         await modal_interaction.followup.send("`❌` Debes ingresar un horario válido en el formato HH:MM", ephemeral=True)
                         return
 
                     # Si el día a reclamar es hoy, la hora no puede ser anterior a la actual
                     if date_value == datetime.now(argentina_tz).date():
-                        if datetime.strptime(hour, "%H:%M").time() <= datetime.now(argentina_tz).time():
+                        if time_ <= datetime.now(argentina_tz).time():
                             await modal_interaction.followup.send("`❌` No podés reclamar una hora que ya pasó.", ephemeral=True)
                             return
 
                     instructor_id = interaction.user.id
-                    claim_id = db.day_claim(instructor_id, hour, date_value)
+                    claim_id = db.day_claim(instructor_id, time_.strftime("%H:%M"), date_value)
                     if not claim_id:
                         await modal_interaction.followup.send(
                             f"`❌` Lo siento, alguien más ya reclamó {date_value}", ephemeral=True
@@ -134,7 +135,7 @@ class IntroClaimView(discord.ui.View):
 
                     await modal_interaction.message.edit(embed=build_intros_embed(self.start, self.end), view=self)
                     await modal_interaction.followup.send(
-                        f"`✅` Reclamaste el día {date_value.strftime('%d/%m/%Y')} a las {hour}",
+                        f"`✅` Reclamaste el día {date_value.strftime('%d/%m/%Y')} a las {time_.strftime("%H:%M")}",
                         ephemeral=True
                     )
             await interaction.response.send_modal(ClaimModal())
@@ -278,9 +279,8 @@ def setup_close_event(client):
 # Funciones auxiliares
 #
 
-def is_valid_time(s):
+def valid_time(s) -> bool|time:
     try:
-        datetime.strptime(s, "%H:%M").time()
-        return True
+        return datetime.strptime(s.replace(".", ":"), "%H:%M").time()
     except ValueError:
         return False
