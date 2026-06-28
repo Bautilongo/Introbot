@@ -11,11 +11,11 @@ from .. import db
 
 load_dotenv()
 
-INTRO_CHANNEL_ID = int(os.getenv("INTRO_CHANNEL_ID"))
-STEAM_CHANNEL_ID = int(os.getenv("STEAM_CHANNEL_ID"))
-INTRO_ROLE_ID = int(os.getenv("INTRO_ROLE_ID"))
-HEAD_ROLE_ID = int(os.getenv("HEAD_ROLE_ID"))
-INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID"))
+INTRO_CHANNEL_ID = int(os.getenv("INTRO_CHANNEL_ID") or 0)
+STEAM_CHANNEL_ID = int(os.getenv("STEAM_CHANNEL_ID") or 0)
+INTRO_ROLE_ID = int(os.getenv("INTRO_ROLE_ID") or 0)
+HEAD_ROLE_ID = int(os.getenv("HEAD_ROLE_ID") or 0)
+INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID") or 0)
 
 
 # === Configuración de zona horaria (Argentina) ===
