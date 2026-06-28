@@ -77,6 +77,7 @@ class MyClient(discord.Client):
                 msg = "`⛔` No tenés permisos para usar este comando!"
             else:
                 msg = "`❌` Ocurrió un error"
+                print(error)
 
             if not interaction.response.is_done():
                 await interaction.response.send_message(msg, ephemeral=True)
