@@ -1,4 +1,6 @@
+### @@@                                                                    @@@
 ### @@@ ESTE ARCHIVO ASUME QUE TU SCHEMA ES EL MISMO QUE ESTÁ EN README.MD @@@
+### @@@                                                                    @@@
 
 import sqlite3
 from datetime import date, datetime, timedelta
