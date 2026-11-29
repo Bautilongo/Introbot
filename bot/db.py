@@ -7,10 +7,11 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from dotenv import load_dotenv
+from pathlib import Path
 import os
 
 load_dotenv()
-DB_PATH = os.getenv("DB_PATH")
+DB_PATH = Path(os.getenv("DB_PATH")).resolve()
 INTRO_PANNEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
 
 argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")

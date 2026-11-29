@@ -30,7 +30,7 @@ def setup_date_event(client):
         date_ = datetime.now(argentina_tz).date()
 
         # Comprobar si se está en una semana y qué semana es
-        # Las semanas son 01-07, 12-19, 24-28 y se devuelven como ["kind"] = 0, 1 o 2
+        # Si las semanas son 01-07, 12-19, 24-28 se devuelven como ["kind"] = 0, 1 o 2
         week = week_info(date_)
 
         week_ranges = WEEK_RANGES
@@ -77,7 +77,7 @@ def setup_date_event(client):
             await opos(start_date, end_date, client, range_)
             
 
-    # Simplemente un decorador que espera que el bot se inicie antes de que se ejecute todo
+    # Esperar que el bot se inicie antes de que se ejecute todo
     @date_event.before_loop
     async def before_event():
        await client.wait_until_ready()
@@ -89,7 +89,7 @@ def setup_date_event(client):
 # Funciones auxiliares
 #
 
-# Función week para obtener la información de la semana en la que se está, si se está
+# Función week_info para obtener la información de la semana en la que se está, si se está en una
 def week_info(date_: date):
 
     date_str = date_.isoformat()
