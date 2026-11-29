@@ -61,7 +61,7 @@ pip install -r requirements.txt
 ```cmd
 CLIENT_SECRET="Client secret obtenido en el developer portal"
 CLIENT_ID=Client id obtenido en el dev portal
-REDIRECT_URI="http://tuip:tupuerto/callback" REM Puede ser localhost:5000 si se usa flask y nginx, pero si no se usa nginx debe exponerse (flask solo escucha localhost por defecto, así que habría que cambiarlo si se lo desea exponer aunque NO se debe hacer en producción)
+REDIRECT_URI="http(s)://yourdomain.com/uri" REM Redirect URI igual que está configurado en la app de Discord 
 TOKEN="Token del bot de discord obtenido en el developer portal"
 GUILD_ID=El id del servidor principal en el que se quiere usar el bot
 ```
@@ -82,7 +82,7 @@ PASSED_CHANNEL_ID=El id del canal al que se envían los aprobados
 FAILED_CHANNEL_ID=El id del canal al que se envían los desaprobados
 INSTRUCTOR_ROLE_ID=El id del rol de instructor
 
-DB_PATH=C://Users//User//Desktop//Introbot//bot//bot.db     REM La ruta absoluta al archivo .db
+DB_PATH=C:/Users/User/Desktop/Introbot/bot/bot.db  REM La ruta absoluta al archivo .db ()
         ~/Introbot/bot/bot.db
 ```
 
