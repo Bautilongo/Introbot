@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, time, date
 from typing import Optional
 from dotenv import load_dotenv
 import os
-import pytz
+from zoneinfo import ZoneInfo
 
 # === Cargar el id de los canales para el feedback al aprobar o desaprobar a un usuario ===
 load_dotenv()
@@ -20,7 +20,7 @@ from .. import db
 from bot.events.intro import intro_event
 
 # === Configuración de zona horaria (Argentina) ===
-argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
+argentina_tz = ZoneInfo('America/Argentina/Buenos_Aires')
 
 # ================================
 # Componente: Botón para editar orales
@@ -280,6 +280,10 @@ def get_orales_commands() -> app_commands.Command:
             await interaction.followup.send("`❌` No se puede aprobar a un instructor.", ephemeral=True)
             return
 
+        if db.is_blacklisted(uid):
+            await interaction.followup.send("`❌` No se puede aprobar a un usuario en la blacklist de orales.", ephemeral=True)
+            return
+
         now: datetime = datetime.now(argentina_tz)
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
         passed_channel = discord.utils.get(interaction.guild.text_channels, id=PASSED_CHANNEL_ID)
@@ -312,6 +316,7 @@ def get_orales_commands() -> app_commands.Command:
                 f"`✅` <@{uid}> aprobado correctamente",
                 ephemeral=True
             )
+            await update_user(user_id, interaction.client, interaction.guild.id)
         except Exception as e:
             # Manejo de error por clave primaria duplicada (usuario ya aprobado)
             if "Duplicate entry" in str(e) or "PRIMARY" in str(e) or "UNIQUE" in str(e):
@@ -358,6 +363,10 @@ def get_orales_commands() -> app_commands.Command:
             await interaction.followup.send("`❌` No se puede desaprobar a un instructor.", ephemeral=True)
             return
 
+        if db.is_blacklisted(uid):
+            await interaction.followup.send("`❌` No se puede desaprobar a un usuario en la blacklist de orales.", ephemeral=True)
+            return
+
         now = datetime.now(argentina_tz)
         log_channel = discord.utils.get(interaction.guild.text_channels, id=REGISTER_CHANNEL_ID)
         failed_channel = discord.utils.get(interaction.guild.text_channels, id=FAILED_CHANNEL_ID)
@@ -394,6 +403,7 @@ def get_orales_commands() -> app_commands.Command:
                 f"`❌` Usuario <@{uid}> desaprobado correctamente.",
                 ephemeral=True
             )
+            await update_user(user_id, interaction.client, interaction.guild.id)
 
         except Exception as e:
             if "No se puede aprobar:" in str(e) or "Duplicate Entry" in str(e) or "PRIMARY" in str(e) or "UNIQUE" in str(e):
@@ -484,8 +494,95 @@ def get_orales_commands() -> app_commands.Command:
             
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+    @app_commands.command(
+        name="blacklist",
+        description="Agrega un usuario a la blacklist de orales"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)
+    async def blacklist(interaction: discord.Interaction, user: discord.User, reason: Optional[str] = ""):
+        await interaction.response.defer(ephemeral=True)
+
+        try:
+            db.blacklist(user.id, blame=interaction.user.id, reason=reason)
+            await interaction.followup.send(f"`✅` Usuario {user.mention} agregado a la blacklist de orales.", ephemeral=True)
+            await update_user(user.id, interaction.client, interaction.guild.id)
+        except Exception as e:
+            await interaction.followup.send(f"`❌` Error al agregar a la blacklist: {e}", ephemeral=True)
+
+    @app_commands.command(
+        name="unblacklist",
+        description="Quita un usuario de la blacklist de orales"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)
+    async def unblacklist(interaction: discord.Interaction, user: discord.User):
+        await interaction.response.defer(ephemeral=True)
+
+        try:
+            db.unblacklist(user.id)
+            await interaction.followup.send(f"`✅` Usuario {user.mention} removido de la blacklist de orales", ephemeral=True)
+        except Exception as e:
+            await interaction.followup.send(f"`❌` Error al remover de la blacklist: {e}", ephemeral=True)
+
+    @app_commands.command(
+        name="blacklist_info",
+        description="Muestra información de un usuario en la blacklist de orales"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)
+    async def blacklist_info(interaction: discord.Interaction, user: discord.User):
+        await interaction.response.defer(ephemeral=True)
+
+        try:
+            info = db.is_blacklisted(user.id)
+            if info:
+                embed = discord.Embed(
+                    title=f"Información de {user}",
+                    description=f"Usuario en la blacklist de orales",
+                    color=discord.Color.red()
+                )
+                embed.add_field(name="Por", value=f"<@{info['blame']}>", inline=True)
+                embed.add_field(name="Fecha", value=date.strptime(info['date'], '%Y-%m-%d').strftime('%d/%m/%Y'), inline=True)
+                embed.add_field(name="Razón", value=info['reason'] or "No especificada", inline=False)
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.followup.send(f"`❌` Usuario {user.mention} no está en la blacklist de orales.", ephemeral=True)
+        except Exception as e:
+            await interaction.followup.send(f"`❌` Error al obtener información de la blacklist: {e}", ephemeral=True)
+
+    @app_commands.command(
+        name="list_blacklist",
+        description="Lista todos los usuarios en la blacklist de orales"
+    )
+    @app_commands.checks.has_permissions(ban_members=True)
+    async def list_blacklist(interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+
+        try:
+            blacklisted_users = db.get_blacklisted_users()
+            if blacklisted_users:
+                embed = discord.Embed(
+                    title="Usuarios en la blacklist de orales",
+                    description="",
+                    color=discord.Color.red()
+                )
+                for user_info in blacklisted_users:
+                    user_id = user_info['user_id']
+                    user_name = user_info['username']
+                    blame_id = user_info['blame']
+                    date_added = date.strptime(user_info['date'], '%Y-%m-%d').strftime('%d/%m')
+                    reason = user_info['reason'] or "No especificada"
+                    embed.add_field(
+                        name=f"{user_name}",
+                        value=f"<@{user_id}>\nPor: <@{blame_id}>\nFecha: {date_added}\nRazón: {reason}",
+                        inline=False
+                    )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.followup.send("`✅` No hay usuarios en la blacklist de orales.", ephemeral=True)
+        except Exception as e:
+            await interaction.followup.send(f"`❌` Error al listar la blacklist: {e}", ephemeral=True)
+
     # Devolver todos los comandos bajo get_orales_commands
-    return [orales, aprobar_oral_cmd, desaprobar_oral_cmd, minimum, userweek]
+    return [orales, aprobar_oral_cmd, desaprobar_oral_cmd, minimum, userweek, blacklist, unblacklist, list_blacklist, blacklist_info] # type: ignore
 
 def is_valid_time(s):
     try:
@@ -494,5 +591,27 @@ def is_valid_time(s):
     except ValueError:
         return False
 
+import inspect
+from util.retry import run_with_retry
+async def update_user(uid: int, client: discord.Client, guild_id: int):
+    guild = await client.fetch_guild(guild_id)
+    actions = [guild.get_member, guild.fetch_member, client.get_user, client.fetch_user]
+
+    for action in actions:
+        try:
+            if inspect.iscoroutinefunction(action):
+                user = await run_with_retry(action, uid) # type: ignore
+            else:
+                user = action(uid)
+
+        except discord.NotFound:
+            continue
+        except discord.DiscordServerError:
+            continue  # si falla incluso con retry, probar siguiente método
+
+        if user:
+            break
+        
+    db.update_users([{'id':user.id, 'username':user.display_name, 'avatar':user.display_avatar.url}]) # type: ignore
 
 ## TODO sacar boton finalizar intro cuando se termina la intro 

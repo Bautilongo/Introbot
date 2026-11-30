@@ -2,7 +2,6 @@ from discord.ext import tasks
 import discord
 from datetime import datetime, timedelta, time, date
 import asyncio
-import pytz
 import re
 from dotenv import load_dotenv
 from zoneinfo import ZoneInfo

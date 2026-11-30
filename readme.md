@@ -165,4 +165,10 @@ CREATE TABLE weeks (
     kind INTEGER NOT NULL,
     ended INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE blacklist (
+    user_id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL,
+    blame INTEGER NOT NULL, -- The admin repsonible for this blacklist
+    reason TEXT
+);
 ```

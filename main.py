@@ -1,6 +1,6 @@
 # === Importo lo necesario para el bot ===
 import os
-import pytz
+from zoneinfo import ZoneInfo
 import discord
 import sys
 from dotenv import load_dotenv
@@ -13,7 +13,6 @@ from typing import Optional
 import asyncio
 from discord import app_commands
 from discord.ext import tasks
-import inspect
 # === cargar las variables de entorno ===
 # si alguna es falsy, se termina el script
 
@@ -49,7 +48,7 @@ from util.retry import run_with_retry
 
 # === Configuración de zona horaria ===
 # Necesario para que todo use hora de Argentina (evito errores de UTC)
-argentina_tz = pytz.timezone('America/Argentina/Buenos_Aires')
+argentina_tz = ZoneInfo('America/Argentina/Buenos_Aires')
 
 # === ID del servidor de Discord ===
 # Para que los comandos se registren solamente en el servidor
