@@ -61,6 +61,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 raise ValueError("La cantidad no puede ser negativa.")
 
             # Guardo en la base de datos
+            previous_amount = db.get_daily_count(self.user.id, date.fromisoformat(self.date_str))  # Asegurar que exista el registro
             db.set_daily_count(self.user.id, daily_count, self.date_str)
 
             # Notificación privada
@@ -78,7 +79,8 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
                 )
                 log_embed.add_field(name="Usuario", value=self.user.mention, inline=True)
                 log_embed.add_field(name="Fecha", value=self.date_display, inline=True)
-                log_embed.add_field(name="Nueva cantidad", value=str(daily_count), inline=True)
+                log_embed.add_field(name="Cantidad anterior", value=str(previous_amount), inline=False)
+                log_embed.add_field(name="Nueva cantidad", value=str(daily_count), inline=False)
                 log_embed.set_footer(text=f"Editado por {interaction.user}", icon_url=interaction.user.display_avatar.url)
                 await cmd_channel.send(embed=log_embed)
 
@@ -491,5 +493,6 @@ def is_valid_time(s):
         return True
     except ValueError:
         return False
+
 
 ## TODO sacar boton finalizar intro cuando se termina la intro 
