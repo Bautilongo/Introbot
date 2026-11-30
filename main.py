@@ -189,13 +189,3 @@ async def update_users_db():
 # === Inicio del bot ===
 # Usa la variable de entorno que se guardó en la variable TOKEN
 client.run(TOKEN)
-
-
-# users = []
-
-# for member in guild.members:
-#     users.append({
-#         "id": member.id,
-#         "username": member.name,
-#         "avatar": member.display_avatar.url
-#     })
