@@ -22,7 +22,7 @@ def get_db():
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
-def get_daily_count(instructor_id: int, fecha: date):
+def get_daily_count(instructor_id: int, fecha: date) -> int:
     fecha = fecha.isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
@@ -424,7 +424,7 @@ def get_users():
         rows = cursor.fetchall()
         return rows
 
-def update_users(users):
+def update_users(users: list[dict]):
     with get_db() as conn:
         cursor = conn.cursor()
 
