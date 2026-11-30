@@ -87,7 +87,7 @@ class MyClient(discord.Client):
     async def setup_hook(self):
 
         # Registrar comandos
-        for cmd in get_orales_commands(self):
+        for cmd in get_orales_commands():
             self.tree.add_command(cmd, guild=GUILD)
 
         for cmd in get_intro_commands(self):

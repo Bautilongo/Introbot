@@ -738,3 +738,9 @@ def get_user_intros(user_id: int) -> list:
         """, (user_id,))
         return [dict(row) for row in cursor.fetchall()]
 
+def get_instructors() -> list:
+    """Devuelve todos los instructores con su username y mínimo."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, username, minimum FROM instructors ORDER BY username")
+        return [dict(row) for row in cursor.fetchall()]
