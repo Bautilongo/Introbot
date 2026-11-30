@@ -470,7 +470,7 @@ def get_orales_commands() -> app_commands.Command:
 
 
         while current_date <= end_date and current_date <= today:
-            fecha_str = current_date.strftime("%Y-%m-%d")
+            fecha_str = current_date.strftime("%d/%m")
             
             count = db.get_daily_count(user.id, date.fromisoformat(fecha_str))
 
