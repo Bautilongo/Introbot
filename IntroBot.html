@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<!-- saved from url=(0031)http://localhost:5000/dashboard -->
+<html lang="es"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntroBot</title>
+    <link rel="icon" type="image/png" href="http://localhost:5000/static/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com/">
+    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+    <link href="./IntroBot_files/css2" rel="stylesheet">
+    <script src="./IntroBot_files/saved_resource"></script>
+    <script>
+        tailwind.config = {
+            corePlugins: {
+                preflight: false,
+            }
+        }
+    </script>
+    <link href="./IntroBot_files/full.min.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="./IntroBot_files/styles.css">
+    
+
+    <meta property="og:title" content="IntroBot">
+    <meta property="og:description" content="Panel de administración para el bot de academia">
+    <meta property="og:image" content="https://xenomorphyk.one/static/favicon.png">
+    <meta property="og:url" content="https://xenomorphyk.one/">
+    <meta property="og:type" content="website">
+
+<style>*, ::before, ::after {
+    --tw-border-spacing-x: 0;
+    --tw-border-spacing-y: 0;
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    --tw-rotate: 0;
+    --tw-skew-x: 0;
+    --tw-skew-y: 0;
+    --tw-scale-x: 1;
+    --tw-scale-y: 1;
+    --tw-pan-x:  ;
+    --tw-pan-y:  ;
+    --tw-pinch-zoom:  ;
+    --tw-scroll-snap-strictness: proximity;
+    --tw-gradient-from-position:  ;
+    --tw-gradient-via-position:  ;
+    --tw-gradient-to-position:  ;
+    --tw-ordinal:  ;
+    --tw-slashed-zero:  ;
+    --tw-numeric-figure:  ;
+    --tw-numeric-spacing:  ;
+    --tw-numeric-fraction:  ;
+    --tw-ring-inset:  ;
+    --tw-ring-offset-width: 0px;
+    --tw-ring-offset-color: #fff;
+    --tw-ring-color: rgb(59 130 246 / 0.5);
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    --tw-shadow-colored: 0 0 #0000;
+    --tw-blur:  ;
+    --tw-brightness:  ;
+    --tw-contrast:  ;
+    --tw-grayscale:  ;
+    --tw-hue-rotate:  ;
+    --tw-invert:  ;
+    --tw-saturate:  ;
+    --tw-sepia:  ;
+    --tw-drop-shadow:  ;
+    --tw-backdrop-blur:  ;
+    --tw-backdrop-brightness:  ;
+    --tw-backdrop-contrast:  ;
+    --tw-backdrop-grayscale:  ;
+    --tw-backdrop-hue-rotate:  ;
+    --tw-backdrop-invert:  ;
+    --tw-backdrop-opacity:  ;
+    --tw-backdrop-saturate:  ;
+    --tw-backdrop-sepia:  ;
+    --tw-contain-size:  ;
+    --tw-contain-layout:  ;
+    --tw-contain-paint:  ;
+    --tw-contain-style:  
+}
+::backdrop {
+    --tw-border-spacing-x: 0;
+    --tw-border-spacing-y: 0;
+    --tw-translate-x: 0;
+    --tw-translate-y: 0;
+    --tw-rotate: 0;
+    --tw-skew-x: 0;
+    --tw-skew-y: 0;
+    --tw-scale-x: 1;
+    --tw-scale-y: 1;
+    --tw-pan-x:  ;
+    --tw-pan-y:  ;
+    --tw-pinch-zoom:  ;
+    --tw-scroll-snap-strictness: proximity;
+    --tw-gradient-from-position:  ;
+    --tw-gradient-via-position:  ;
+    --tw-gradient-to-position:  ;
+    --tw-ordinal:  ;
+    --tw-slashed-zero:  ;
+    --tw-numeric-figure:  ;
+    --tw-numeric-spacing:  ;
+    --tw-numeric-fraction:  ;
+    --tw-ring-inset:  ;
+    --tw-ring-offset-width: 0px;
+    --tw-ring-offset-color: #fff;
+    --tw-ring-color: rgb(59 130 246 / 0.5);
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    --tw-shadow-colored: 0 0 #0000;
+    --tw-blur:  ;
+    --tw-brightness:  ;
+    --tw-contrast:  ;
+    --tw-grayscale:  ;
+    --tw-hue-rotate:  ;
+    --tw-invert:  ;
+    --tw-saturate:  ;
+    --tw-sepia:  ;
+    --tw-drop-shadow:  ;
+    --tw-backdrop-blur:  ;
+    --tw-backdrop-brightness:  ;
+    --tw-backdrop-contrast:  ;
+    --tw-backdrop-grayscale:  ;
+    --tw-backdrop-hue-rotate:  ;
+    --tw-backdrop-invert:  ;
+    --tw-backdrop-opacity:  ;
+    --tw-backdrop-saturate:  ;
+    --tw-backdrop-sepia:  ;
+    --tw-contain-size:  ;
+    --tw-contain-layout:  ;
+    --tw-contain-paint:  ;
+    --tw-contain-style:  
+}</style></head>
+
+<body>
+
+    <!-- Navbar tipo Dynamic Island -->
+    <div class="nav-wrapper">
+        <nav class="navbar-pill">
+            <div class="nav-links">
+                <a href="http://localhost:5000/" class="nav-link ">Inicio</a>
+                
+                <a href="http://localhost:5000/dashboard" class="nav-link active">Panel</a>
+                <a href="http://localhost:5000/weeks" class="nav-link ">Semanas</a>
+                <a href="http://localhost:5000/instructor" class="nav-link ">Tu
+                    perfil</a>
+                <button class="nav-link nav-search-btn" id="searchToggle" onclick="toggleSearch()" title="Buscar">
+                    <svg viewBox="0 -960 960 960" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"></path>
+                    </svg>
+                </button>
+                
+            </div>
+
+            <div class="nav-auth">
+                
+                <div class="profile-wrapper" id="profileWrapper">
+                    <img src="./IntroBot_files/5f3fa72d9658e5e08bf85cc758975de6.png" alt="fforsakennsoul" class="nav-avatar" id="avatarBtn" onclick="toggleDropdown()">
+                    <div class="dropdown" id="dropdown">
+                        <span class="dropdown-username">fforsakennsoul</span>
+                        <a href="http://localhost:5000/logout" class="dropdown-item logout">Cerrar sesión</a>
+                    </div>
+                </div>
+                
+            </div>
+        </nav>
+
+        <!-- Barra de búsqueda pill debajo de la navbar -->
+        <div class="search-bar-wrapper" id="searchBarWrapper">
+            <div class="search-bar-pill" id="searchBarPill">
+                <svg class="search-bar-icon" viewBox="0 -960 960 960" fill="currentColor">
+                    <path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"></path>
+                </svg>
+                <input type="text" id="searchInput" class="search-bar-input" placeholder="Buscar instructor o usuario por discord id" autocomplete="off">
+            </div>
+            <!-- Contenedor autocompletado separado del input alineado -->
+            <div class="results" id="searchResults"></div>
+        </div>
+
+    </div>
+
+    <main class="main-content">
+        
+<h1>Bienvenido, <span class="welcome-username">"bauti</span></h1>
+
+
+<div class="active-week-banner" style="background: rgba(88, 101, 242, 0.1); border-left: 4px solid #5865F2; padding: 12px; margin-bottom: 20px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+    <strong>ℹ️ Semana de introducciones activa</strong>
+    
+    <a href="http://localhost:5000/dashboard?summary=true" class="btn-row" style="text-decoration: none;">Ver resumen semanal</a>
+    
+</div>
+
+
+
+<h3>Estás viendo el día 30/11/2026</h3>
+
+<!-- Controles de navegación de fecha -->
+<div class="date-controls">
+    <form action="http://localhost:5000/dashboard" method="get">
+        <input name="date" value="2026-11-29" type="hidden">
+        <button type="submit" class="btn-date-nav" title="Día anterior">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="10 4 6 8 10 12"></polyline>
+            </svg>
+        </button>
+    </form>
+
+    <form action="http://localhost:5000/dashboard" method="get" id="dateformat" class="date-search-form" novalidate="">
+        <div class="date-input-wrapper">
+            <input type="text" id="fecha" name="date" placeholder="AAAA-MM-DD" autocomplete="off" class="date-input">
+            <button type="submit" class="btn-date-search">Buscar</button>
+        </div>
+        <span class="date-error" id="error">Formato inválido — usá AAAA-MM-DD</span>
+    </form>
+
+    
+    <!-- placeholder para mantener el layout cuando no hay botón > -->
+    <div style="width: 32px;"></div>
+    
+</div>
+
+
+
+<div class="section-header">
+    
+    <h3>Orales corregidos por todos los instructores hoy</h3>
+    
+    <span class="count-badge">2</span>
+</div>
+
+<script>
+    const form = document.getElementById("dateformat");
+    const input = document.getElementById("fecha");
+    const error = document.getElementById("error");
+    const pattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    form.addEventListener("submit", (e) => {
+        if (!pattern.test(input.value.trim())) {
+            e.preventDefault();
+            error.classList.add("visible");
+            input.classList.add("input-error");
+        } else {
+            error.classList.remove("visible");
+            input.classList.remove("input-error");
+        }
+    });
+
+    input.addEventListener("input", () => {
+        if (input.validity.valid) {
+            error.classList.remove("visible");
+            input.classList.remove("input-error");
+        }
+    });
+</script>
+
+
+<div class="submissions-card">
+    
+    
+    
+    <div class="submission-row">
+        <span class="row-index">1</span>
+
+        <!-- pfp del alumno, a la izquierda del username -->
+        
+        <img src="./IntroBot_files/6832a97395e243a71fee53291fa02120.png" alt="juandolar33" class="row-avatar">
+        
+
+        <!-- 2 líneas: alumno arriba, instructor abajo -->
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-username">@juandolar33</span>
+                <span class="row-userid">1053533277115404358</span>
+
+                <span class="status-pill status-pill--passed">passed</span>
+
+                
+            </div>
+            <div class="row-line row-line--secondary">
+                <span class="row-label">por</span>
+                <span class="row-instructorname">@asdqwrasd</span>
+                <span class="row-userid">1128074648693772348</span>
+            </div>
+
+            
+        </div>
+
+        <div class="row-actions">
+            <span class="row-time">01:10</span>
+            <button onclick="window.location.href='/user/1053533277115404358'" class="btn-row">Ver alumno</button>
+            
+            <button onclick="window.location.href='/instructor/1128074648693772348'" class="btn-row">Ver
+                instructor</button>
+            
+        </div>
+    </div>
+    
+    <div class="submission-row">
+        <span class="row-index">2</span>
+
+        <!-- pfp del alumno, a la izquierda del username -->
+        
+        <img src="./IntroBot_files/2.png" alt="Maimona" class="row-avatar">
+        
+
+        <!-- 2 líneas: alumno arriba, instructor abajo -->
+        <div class="row-info">
+            <div class="row-line">
+                <span class="row-username">@Maimona</span>
+                <span class="row-userid">1555103711938879550</span>
+
+                <span class="status-pill status-pill--passed">passed</span>
+
+                
+            </div>
+            <div class="row-line row-line--secondary">
+                <span class="row-label">por</span>
+                <span class="row-instructorname">@"bauti</span>
+                <span class="row-userid">837880916105232495</span>
+            </div>
+
+            
+        </div>
+
+        <div class="row-actions">
+            <span class="row-time">00:15</span>
+            <button onclick="window.location.href='/user/1555103711938879550'" class="btn-row">Ver alumno</button>
+            
+            <button onclick="window.location.href='/instructor/837880916105232495'" class="btn-row">Ver
+                instructor</button>
+            
+        </div>
+    </div>
+    
+    
+    
+</div>
+
+<script>
+    function toggleNote(btn) {
+        const rowInfo = btn.closest('.row-info');
+        const container = rowInfo.querySelector('.note-container');
+        container.classList.toggle('open');
+        btn.textContent = container.classList.contains('open') ? 'Ocultar motivo' : 'Ver motivo';
+    }
+
+    function toggleAssistants(el) {
+        const rowInfo = el.closest('.row-info');
+        const container = rowInfo.querySelector('.assistants-container');
+        if (container.style.maxHeight) {
+            container.style.maxHeight = null;
+        } else {
+            container.style.maxHeight = container.scrollHeight + "px";
+        }
+    }
+</script>
+
+<div class="section-header">
+    <h3>Introducciones de esta semana</h3>
+</div>
+
+<div class="submissions-card">
+    
+    <div class="empty-state">No hay introducciones registradas en esta fecha o semana.</div>
+    
+</div>
+
+    </main>
+
+    <footer class="main-footer">
+        <div class="footer-credits">
+            Watermark<br>
+            Developed by <a href="https://github.com/Bautilongo" target="_blank" class="discord-mention">@Bauti</a>
+        </div>
+    </footer>
+
+    <script>
+        let searchTimeout = null;
+        const searchInputEl = document.getElementById("searchInput");
+        const resultsDiv = document.getElementById("searchResults");
+
+        searchInputEl.addEventListener("input", function () {
+            clearTimeout(searchTimeout);
+            const value = this.value.trim();
+
+            if (value.length < 5) {
+                resultsDiv.innerHTML = "";
+                resultsDiv.classList.remove("visible");
+                return;
+            }
+
+            searchTimeout = setTimeout(() => {
+                fetch(`/api/dashboard_data?input=${encodeURIComponent(value)}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        resultsDiv.innerHTML = "";
+
+                        if (data.length === 0) {
+                            resultsDiv.innerHTML = "<div class='result-empty'>No encontrado</div>";
+                            resultsDiv.classList.add("visible");
+                            return;
+                        }
+
+                        data.forEach(item => {
+                            const div = document.createElement("div");
+                            div.classList.add("result-item");
+
+                            // Se asume que item.avatar puede venir en el JSON. 
+                            // Si no viene, se usa el placeholder idéntico al del resto de la página.
+                            let avatarHtml = '';
+                            if (item.avatar) {
+                                avatarHtml = `<img src="${item.avatar}" class="result-avatar" alt="Avatar">`;
+                            } else {
+                                avatarHtml = `<div class="result-avatar result-avatar--placeholder"></div>`;
+                            }
+
+                            const typeLabel = item.type === "instructor" ? "Instructor" : "Usuario";
+                            const linkDestination = item.type === "instructor" ? `/instructor/${item.id}` : `/user/${item.id}`;
+
+                            div.innerHTML = `
+                                ${avatarHtml}
+                                <div class="result-info">
+                                    <div class="result-line-main">@${item.username}</div>
+                                    <div class="result-line-sub">
+                                        <span class="result-id">${item.id}</span>
+                                        <span class="result-badge result-badge--${item.type}">${typeLabel}</span>
+                                    </div>
+                                </div>
+                            `;
+
+                            div.onclick = () => {
+                                window.location.href = linkDestination;
+                            };
+
+                            resultsDiv.appendChild(div);
+                        });
+
+                        resultsDiv.classList.add("visible");
+                    })
+                    .catch(err => console.error(err));
+            }, 300);
+        });
+        // --- Dropdown de perfil ---
+        function toggleDropdown() {
+            const dropdown = document.getElementById('dropdown');
+            dropdown.classList.toggle('open');
+        }
+
+        document.addEventListener('click', function (e) {
+            const wrapper = document.getElementById('profileWrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                const dropdown = document.getElementById('dropdown');
+                if (dropdown) dropdown.classList.remove('open');
+            }
+        });
+
+        // --- Barra de búsqueda ---
+        const searchToggle = document.getElementById('searchToggle');
+        const searchBarWrapper = document.getElementById('searchBarWrapper');
+        const searchBarPill = document.getElementById('searchBarPill');
+        // searchInputEl y resultsDiv ya definidos arriba
+
+        function closeSearch() {
+            searchBarWrapper.classList.remove('open');
+            searchToggle.classList.remove('active');
+
+            // Limpiamos los resultados con un pequeño delay para que primero se vea 
+            // la animación de la barra cerrándose. 
+            setTimeout(() => {
+                searchInputEl.value = "";
+                resultsDiv.innerHTML = "";
+                resultsDiv.classList.remove('visible');
+            }, 200);
+        }
+
+        function toggleSearch() {
+            const isOpen = searchBarWrapper.classList.contains('open');
+            if (isOpen) {
+                closeSearch();
+            } else {
+                searchBarWrapper.classList.add('open');
+                searchToggle.classList.add('active');
+                setTimeout(() => searchInputEl.focus(), 120);
+            }
+        }
+
+        // Cerrar al clickear fuera de la barra Y fuera del botón
+        document.addEventListener('click', function (e) {
+            if (
+                searchBarWrapper.classList.contains('open') &&
+                !searchBarWrapper.contains(e.target) &&
+                !searchToggle.contains(e.target)
+            ) {
+                closeSearch();
+            }
+        });
+
+        // Cerrar también con Escape
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeSearch();
+            }
+        });
+    </script>
+
+
+</body></html>
