@@ -34,7 +34,6 @@ Introbot/
 ##  📃 Requisitos
 
 ### 🐍 Python >= 3.9  
-(Por uso de `discord.py 2.2.2` con comandos `app_commands`)
 
 ### 📦 Paquetes:
 
