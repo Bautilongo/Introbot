@@ -744,3 +744,43 @@ def get_instructors() -> list:
         cursor = conn.cursor()
         cursor.execute("SELECT id, username, minimum FROM instructors ORDER BY username")
         return [dict(row) for row in cursor.fetchall()]
+
+def blacklist(user_id: int, blame: int, reason: str|None = None):
+    """Agrega/remueve un usuario de la blacklist"""
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("INSERT INTO blacklist (user_id, date, blame, reason) VALUES (?, ?, ?, ?)", (user_id, datetime.now(argentina_tz).strftime("%Y-%m-%d"), blame, reason))
+    except Exception as e:
+        if "UNIQUE constraint failed" in str(e):
+            raise ValueError("Este usuario ya está blacklisteado!")
+        else: 
+            raise ValueError(f"Error al modificar la blacklist: {str(e)}")
+
+def unblacklist(user_id: int):
+    """Remueve un usuario de la blacklist"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM blacklist WHERE user_id = ?", (user_id,))
+        if cursor.rowcount == 0:
+            raise ValueError("Este usuario no estaba en la blacklist!")
+
+def is_blacklisted(user_id: int) -> dict | None:
+    """Verifica si un usuario está en la blacklist"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT blame, reason, date FROM blacklist WHERE user_id = ?", (user_id,))
+        row = cursor.fetchone()
+        return row if row else None
+
+def get_blacklisted_users() -> list[dict]:
+    """Devuelve todos los usuarios blacklisteados con info de quién los blaqueó y la razón"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT b.user_id, b.date, b.blame, b.reason, u.username
+            FROM blacklist b
+            LEFT JOIN users u ON u.id = b.user_id 
+            ORDER BY date DESC
+        """)
+        return [dict(row) for row in cursor.fetchall()]
