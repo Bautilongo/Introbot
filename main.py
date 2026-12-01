@@ -18,8 +18,8 @@ from discord.ext import tasks
 
 load_dotenv()
 
-TOKEN = os.getenv("TOKEN")
-GUILD_ID = os.getenv("GUILD_ID")
+TOKEN = str(os.getenv("TOKEN"))
+GUILD_ID = int(os.getenv("GUILD_ID"))
 HEARTBEAT_GUILD_ID = int(os.getenv("HEARTBEAT_GUILD_ID"))
 HEARTBEAT_CHANNEL_ID = int(os.getenv("HEARTBEAT_CHANNEL_ID"))
 

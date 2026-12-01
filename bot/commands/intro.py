@@ -50,7 +50,7 @@ def get_intro_commands(client: discord.Client):
             )
 
         @classmethod
-        async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.Button, match: re.Match[str], /):
+        async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.Item, match: re.Match[str], /):
             user_id = int(match["id"])
             return cls(user_id)
 

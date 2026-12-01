@@ -11,8 +11,8 @@ from pathlib import Path
 import os
 
 load_dotenv()
-DB_PATH = Path(os.getenv("DB_PATH")).resolve()
-INTRO_PANNEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID"))
+DB_PATH = Path(os.getenv("DB_PATH")).resolve() # type: ignore
+INTRO_PANNEL_CHANNEL_ID = int(os.getenv("INTRO_PANEL_CHANNEL_ID")) # type: ignore
 
 argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
@@ -22,23 +22,23 @@ def get_db():
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
-def get_daily_count(instructor_id: int, fecha: date) -> int:
-    fecha = fecha.isoformat()
+def get_daily_count(instructor_id: int, date_: date) -> int:
+    date_str = date_.isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT count AS count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, fecha))
+        cursor.execute("SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, date_str))
         result = cursor.fetchone()
         return result[0] if result else 0
     
-def set_daily_count(instructor_id: int, count: int, fecha: str = None):
-    fecha = fecha or str(date.today())
+def set_daily_count(instructor_id: int, count: int, date_: date | None = None):
+    date_str = date_ or datetime.now(argentina_tz).date().isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, fecha))
+        cursor.execute("SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, date_str))
         if cursor.fetchone():
-            cursor.execute("UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?", (count, instructor_id, fecha))
+            cursor.execute("UPDATE daily_counts SET count = ?, edited = 1 WHERE instructor_id = ? AND date = ?", (count, instructor_id, date_str))
         else:
-            cursor.execute("INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)", (instructor_id, fecha, count))
+            cursor.execute("INSERT INTO daily_counts (instructor_id, date, count, edited) VALUES (?, ?, ?, 1)", (instructor_id, date_str, count))
 
 def oral_pass(user_id: int, instructor_id: int):
     now = datetime.now(argentina_tz)
@@ -90,22 +90,18 @@ def oral_pass(user_id: int, instructor_id: int):
         except Exception as e:
             raise e
 
-def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = None):
+def oral_fail(user_id: int, instructor_id: int, note: str | None = None):
     now = datetime.now(argentina_tz)
     with get_db() as conn:
         cursor = conn.cursor()
         try:
-            # ---------------------------
-            # 1️⃣ Comprobar semana actual y que el usuario no haya rendido
-            # ---------------------------
+            # Comprobar semana actual y que el usuario no haya rendido
             row = cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (datetime.now(argentina_tz).date(), datetime.now(argentina_tz).date())).fetchone()
             currentweekid = row[0] if row else None
             if currentweekid is None:
                 raise ValueError("No hay semana actual definida en weeks")
 
-            # ---------------------------
-            # 2️⃣ Insertar submission y failed
-            # ---------------------------
+            # Insertar submission y failed
             cursor.execute(
                 "INSERT INTO submissions (user_id, instructor_id, datetime, week_id) VALUES (?, ?, ?, ?)",
                 (user_id, instructor_id, now.isoformat(), currentweekid)
@@ -116,9 +112,7 @@ def oral_fail(user_id: int, instructor_id: int, fecha: str = None, note: str = N
                 (submission_id, note)
             )
 
-            # ---------------------------
-            # 3️⃣ Actualizar daily count
-            # ---------------------------
+            # Actualizar daily count
             cursor.execute(
                 "SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?",
                 (instructor_id, now.date().isoformat())
@@ -213,12 +207,11 @@ def get_current_week():
 
         return row if row else None
     
-
-def add_oral(instructor_id: int, fecha):  
+def add_oral(instructor_id: int, date_: date):  
     # Sumar 1 oral corregido para el instructor
-    fecha_str = str(fecha)
-    current_count = get_daily_count(instructor_id, date.fromisoformat(fecha_str))
-    set_daily_count(instructor_id, current_count + 1, fecha_str)
+    date_str = date_.isoformat()
+    current_count = get_daily_count(instructor_id, date_)
+    set_daily_count(instructor_id, current_count + 1, date_)
 
 def create_new_week(start_date: date, end_date: date, message_id: int, kind: int):
     """
@@ -291,28 +284,15 @@ def unregister_instructor(instructor_id):
         except Exception as e:
             raise ValueError(str(e))
 
-def get_count(instructor_id, date) -> int:
-    try:
-        with get_db() as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT count FROM daily_counts WHERE instructor_id = ? AND date = ?", (instructor_id, date))
-            row = cursor.fetchone()
-            return row["count"] if row is not None else 0
-    except Exception as e:
-        print(e)
-
 def isinstructor(instructor_id) -> bool:
     with get_db() as conn:
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT id FROM instructors WHERE id = ?", (instructor_id,))
-            row = cursor.fetchone()
-            if row is not None:
-                return True
-            else: 
-                return False
-        except Exception as e:
-            print(e)
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM instructors WHERE id = ?", (instructor_id,))
+        row = cursor.fetchone()
+        if row is not None:
+            return True
+        else: 
+            return False
 
 def get_minimum(instructor_id) -> int:
     with get_db() as conn:
@@ -322,16 +302,7 @@ def get_minimum(instructor_id) -> int:
             row = cursor.fetchone()[0]
             return row
         except Exception as e:
-            print(e)
-
-def get_week_by_date(target_date: str) -> int | None:
-    with get_db() as conn:
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (target_date, target_date))
-
-        row = cursor.fetchone()
-        return row["id"] if row else None
+            raise ValueError(f"Error al obtener el mínimo del instructor {instructor_id}: {e}")
 
 def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SOLAMENTE CUANDO NO HAY WEEK EN LA DATABASE PARA NO ROMPER LOS EVENTOS
     with get_db() as conn:
