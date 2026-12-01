@@ -62,7 +62,7 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
 
             # Guardo en la base de datos
             previous_amount = db.get_daily_count(self.user.id, date.fromisoformat(self.date_str))  # Asegurar que exista el registro
-            db.set_daily_count(self.user.id, daily_count, self.date_str)
+            db.set_daily_count(self.user.id, daily_count, date.fromisoformat(self.date_str))
 
             # Notificación privada
             await interaction.response.send_message(
@@ -109,9 +109,9 @@ class EditOralesModal(Modal, title="Editar cantidad de orales"):
 # Permite editar desde botones -> modal
 # ================================
 class OralesView(View):
-    def __init__(self, fecha: datetime.date, interaction: discord.Interaction, instructors, data_dia, edit_perms, edit_mode=False, message=None):
+    def __init__(self, date_: date, interaction: discord.Interaction, instructors, data_dia, edit_perms, edit_mode=False, message=None):
         super().__init__(timeout=180)
-        self.fecha = fecha
+        self.date = date_
         self.interaction = interaction
         self.instructors = instructors
         self.data_dia = data_dia
@@ -125,16 +125,16 @@ class OralesView(View):
         today = datetime.now(argentina_tz).date()
         if not self.edit_perms:
             # Si no tiene permisos de edición, solo mostrar los botones de navegación
-            self.add_item(FechaNavButton(label="⬅️", delta=-1, instructors=self.instructors))
-            if self.fecha < today:
-                self.add_item(FechaNavButton(label="➡️", delta=1, instructors=self.instructors))
+            self.add_item(DateNavButton(label="⬅️", delta=-1, instructors=self.instructors))
+            if self.date < today:
+                self.add_item(DateNavButton(label="➡️", delta=1, instructors=self.instructors))
             return
         if not self.edit_mode:
             # Botón para ir a la fecha anterior
-            self.add_item(FechaNavButton(label="⬅️", delta=-1, instructors=self.instructors))
+            self.add_item(DateNavButton(label="⬅️", delta=-1, instructors=self.instructors))
             # Botón para ir a la fecha siguiente solo si no es hoy
-            if self.fecha < today:
-                self.add_item(FechaNavButton(label="➡️", delta=1, instructors=self.instructors))
+            if self.date < today:
+                self.add_item(DateNavButton(label="➡️", delta=1, instructors=self.instructors))
             # Botón de lápiz para entrar en modo edición
             self.add_item(EnterEditModeButton())
         else:
@@ -142,11 +142,11 @@ class OralesView(View):
             for uid in self.data_dia:
                 user = self.interaction.guild.get_member(int(uid))
                 if user:
-                    self.add_item(EditOralesButton(user=user, date_str=str(self.fecha), parent_view=self))
+                    self.add_item(EditOralesButton(user=user, date_str=str(self.date), parent_view=self))
             # Botón para salir del modo edición
             self.add_item(ExitEditModeButton())
 
-class FechaNavButton(Button):
+class DateNavButton(Button):
     def __init__(self, label, delta, instructors):
         super().__init__(label=label, style=discord.ButtonStyle.secondary)
         self.delta = delta
@@ -154,7 +154,7 @@ class FechaNavButton(Button):
 
     async def callback(self, interaction: discord.Interaction):
         view: OralesView = self.view
-        new_date = view.fecha + timedelta(days=self.delta)
+        new_date = view.date + timedelta(days=self.delta)
         fecha_str = str(new_date)
         data_dia = {}
         for instructor in self.instructors:
@@ -171,8 +171,8 @@ class EnterEditModeButton(Button):
 
     async def callback(self, interaction: discord.Interaction):
         view: OralesView = self.view
-        embed = build_orales_embed(view.fecha, view.data_dia, interaction, edit_mode=True)
-        new_view = OralesView(view.fecha, interaction, view.instructors, view.data_dia, edit_perms=view.edit_perms, edit_mode=True)
+        embed = build_orales_embed(view.date, view.data_dia, interaction, edit_mode=True)
+        new_view = OralesView(view.date, interaction, view.instructors, view.data_dia, edit_perms=view.edit_perms, edit_mode=True)
         await interaction.response.edit_message(embed=embed, view=new_view)
 
 class ExitEditModeButton(Button):
@@ -181,12 +181,12 @@ class ExitEditModeButton(Button):
 
     async def callback(self, interaction: discord.Interaction):
         view: OralesView = self.view
-        embed = build_orales_embed(view.fecha, view.data_dia, interaction, edit_mode=False)
-        new_view = OralesView(view.fecha, interaction, view.instructors, view.data_dia, edit_perms=view.edit_perms, edit_mode=False)
+        embed = build_orales_embed(view.date, view.data_dia, interaction, edit_mode=False)
+        new_view = OralesView(view.date, interaction, view.instructors, view.data_dia, edit_perms=view.edit_perms, edit_mode=False)
         await interaction.response.edit_message(embed=embed, view=new_view)
 
-def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
-    fecha_str = fecha.strftime("%d/%m")
+def build_orales_embed(date_: date, data_dia, interaction: discord.Interaction, edit_mode=False):
+    date_str = date_.strftime("%d/%m")
     if not data_dia:
         desc = "Ningún ayudante corrigió orales en esta fecha."
     elif edit_mode:
@@ -194,7 +194,7 @@ def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
     else:
         desc = "Haz clic en el botón ✏️ para editar la cantidad de orales."
     embed = discord.Embed(
-        title=f"📚 Orales corregidos - {fecha_str}",
+        title=f"📚 Orales corregidos - {date_str}",
         description=desc,
         color=discord.Color.blurple()
     )
@@ -216,8 +216,8 @@ def build_orales_embed(fecha, data_dia, interaction, edit_mode=False):
 def get_orales_commands() -> app_commands.Command:
     @app_commands.command(name="orales", description="Ver y editar los orales corregidos por fecha")
     @app_commands.checks.has_permissions(kick_members=True)
-    @app_commands.describe(fecha="Fecha en formato YYYY-MM-DD (opcional, por defecto hoy)")
-    async def orales(interaction: discord.Interaction, fecha: Optional[str] = None):
+    @app_commands.describe(date_="Fecha en formato YYYY-MM-DD (opcional, por defecto hoy)")
+    async def orales(interaction: discord.Interaction, date_: Optional[str] = None):
         await interaction.response.defer(ephemeral=True)
         if not db.isinstructor(interaction.user.id):
             await interaction.followup.send("`❌` No estás registrado como un instructor.", ephemeral=True)
@@ -226,8 +226,8 @@ def get_orales_commands() -> app_commands.Command:
         edit_perms = interaction.user.guild_permissions.ban_members
 
         try:
-            if fecha:
-                query_date = datetime.strptime(fecha, "%Y-%m-%d").date()
+            if date_:
+                query_date = datetime.strptime(date_, "%Y-%m-%d").date()
             else:
                 query_date = datetime.now(argentina_tz).date()
         except ValueError:
@@ -316,7 +316,7 @@ def get_orales_commands() -> app_commands.Command:
                 f"`✅` <@{uid}> aprobado correctamente",
                 ephemeral=True
             )
-            await update_user(user_id, interaction.client, interaction.guild.id)
+            await update_user(int(user_id), interaction.client, interaction.guild.id)
         except Exception as e:
             # Manejo de error por clave primaria duplicada (usuario ya aprobado)
             if "Duplicate entry" in str(e) or "PRIMARY" in str(e) or "UNIQUE" in str(e):
@@ -372,7 +372,7 @@ def get_orales_commands() -> app_commands.Command:
         failed_channel = discord.utils.get(interaction.guild.text_channels, id=FAILED_CHANNEL_ID)
 
         try:
-            db.oral_fail(uid, instructor_id, now, note)
+            db.oral_fail(uid, instructor_id, note)
 
             # Obtener la cantidad actualizada
             daily_count = db.get_daily_count(instructor_id, datetime.now(argentina_tz).date())
@@ -403,7 +403,7 @@ def get_orales_commands() -> app_commands.Command:
                 f"`❌` Usuario <@{uid}> desaprobado correctamente.",
                 ephemeral=True
             )
-            await update_user(user_id, interaction.client, interaction.guild.id)
+            await update_user(int(user_id), interaction.client, interaction.guild.id)
 
         except Exception as e:
             if "No se puede aprobar:" in str(e) or "Duplicate Entry" in str(e) or "PRIMARY" in str(e) or "UNIQUE" in str(e):
@@ -428,8 +428,8 @@ def get_orales_commands() -> app_commands.Command:
         if not db.isinstructor(interaction.user.id):
             await interaction.followup.send("`❌` No estás registrado como un instructor", ephemeral=True)
             return
-        today = str(datetime.now(argentina_tz).date())
-        count = db.get_count(interaction.user.id, today)
+        today = datetime.now(argentina_tz).date()
+        count = db.get_daily_count(interaction.user.id, today)
         min_required = db.get_minimum(interaction.user.id)
         if count >= min_required:
             await interaction.followup.send(f"`✅` Ya cumpliste tu mínimo diario: vas {count} orales corregidos", ephemeral=True)
@@ -480,12 +480,12 @@ def get_orales_commands() -> app_commands.Command:
 
 
         while current_date <= end_date and current_date <= today:
-            fecha_str = current_date.strftime("%d/%m")
+            date_str = current_date.strftime("%d/%m")
             
-            count = db.get_daily_count(user.id, date.fromisoformat(fecha_str))
+            count = db.get_daily_count(user.id, date.fromisoformat(date_str))
 
             embed.add_field(
-                name=fecha_str,
+                name=date_str,
                 value=f"Orales: {count}",
                 inline=True
             )
