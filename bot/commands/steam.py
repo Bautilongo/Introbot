@@ -7,12 +7,15 @@ from datetime import datetime, timedelta
 import re
 import requests
 from typing import Optional
+import os
+from dotenv import load_dotenv
+load_dotenv()
 
 # === Zona horaria (agarro la del sistema con la hora local del bot) ===
 argentina_tz = discord.utils.utcnow().astimezone().tzinfo
 
 # === Steam Web API Key (personal, viene del portal de Steam Dev) ===
-API_KEY = "B82F8B3CEF1C1054E7B3BDC5936B1753"  # ⚠️ Si lo hago público algún día, mover a .env
+API_KEY = os.getenv("STEAM_KEY")
 
 # ========================
 # 🔁 steam_url_to_hex
