@@ -152,6 +152,8 @@ def dashboard():
     
     all_instructors = db.get_all_instructors() if admin else []
 
+    print(week_intros)
+
     return render_template(
         "dashboard.html", 
         user=user, 
@@ -489,6 +491,17 @@ def get_userinfo(user_id):
             """, (user_id,)
         )
         user = cursor.fetchone()
+        
+        if user is None:
+            cursor.execute(
+                """
+                SELECT id, username, NULL as avatar
+                FROM instructors
+                WHERE id = ?
+                """, (user_id,)
+            )
+            user = cursor.fetchone()
+        
         print(user)
         return user
     
