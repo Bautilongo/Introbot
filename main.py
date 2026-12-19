@@ -151,8 +151,16 @@ async def sync(interaction: discord.Interaction):
     await client.tree.sync(guild=GUILD)
     await interaction.response.send_message("✅ Comandos sincronizados", ephemeral=True)
     
+@client.tree.command(name="update_users", description="Actualiza los usuarios en la base de datos")
+@app_commands.check(lambda interaction: interaction.client.is_owner(interaction.user))
+async def update_users_command(interaction: discord.Interaction):
+    await update_users_db()
+    await interaction.response.send_message("✅ Usuarios actualizados", ephemeral=True)
 
 @tasks.loop(minutes=60)
+async def update_users():
+    await update_users_db()
+
 async def update_users_db():
     db_users = db.get_users()   # usuarios existentes en DB
     updated_users = []          # lista nueva
