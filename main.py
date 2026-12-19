@@ -47,6 +47,7 @@ from bot.events.week import setup_close_event
 from bot.events.week import IntroClaimView
 
 from util.retry import run_with_retry
+from util.update import update_users_db
 
 # === Configuración de zona horaria ===
 # Necesario para que todo use hora de Argentina (evito errores de UTC)
@@ -97,7 +98,7 @@ class MyClient(discord.Client):
         for cmd in get_steam_commands():
             self.tree.add_command(cmd, guild=GUILD)
 
-        for cmd in get_util_commands(self):
+        for cmd in get_util_commands(self, GUILD_ID):
             self.tree.add_command(cmd, guild=GUILD)
 
         # Reconstruir panel persistente
@@ -114,6 +115,8 @@ class MyClient(discord.Client):
 
         # Registrar items dinámicos persistentes (sobreviven reinicios)
         self.add_dynamic_items(ConfirmAssistanceButton)
+
+        await self.tree.sync(guild=GUILD)
 
 # === Instancia del bot ===
 client = MyClient(intents=intents)
@@ -144,59 +147,11 @@ async def heartbeat_check():
             print("No se encontró el canal de heartbeat")
     except Exception as e:
         print(f"Error en heartbeat: {e}")
-
-@client.tree.command(name="sync", description="Sync")
-@app_commands.check(lambda interaction: interaction.client.is_owner(interaction.user))
-async def sync(interaction: discord.Interaction):
-    await client.tree.sync(guild=GUILD)
-    await interaction.response.send_message("✅ Comandos sincronizados", ephemeral=True)
     
-@client.tree.command(name="update_users", description="Actualiza los usuarios en la base de datos")
-@app_commands.check(lambda interaction: interaction.client.is_owner(interaction.user))
-async def update_users_command(interaction: discord.Interaction):
-    await update_users_db()
-    await interaction.response.send_message("✅ Usuarios actualizados", ephemeral=True)
 
 @tasks.loop(minutes=60)
 async def update_users():
-    await update_users_db()
-
-async def update_users_db():
-    db_users = db.get_users()   # usuarios existentes en DB
-    updated_users = []          # lista nueva
-    guild = await client.fetch_guild(GUILD_ID)
-
-    actions = [guild.get_member, guild.fetch_member, client.get_user, client.fetch_user]
-
-    for u in db_users:
-        uid = u["id"]
-        user = None
-
-        for action in actions:
-            try:
-                if inspect.iscoroutinefunction(action):
-                    user = await run_with_retry(action, uid)
-                else:
-                    user = action(uid)
-
-            except discord.NotFound:
-                continue
-            except discord.DiscordServerError:
-                continue  # si falla incluso con retry, probar siguiente método
-
-            if user:
-                break
-
-        if user:
-            updated_users.append({
-                "id": user.id,
-                "username": user.display_name,
-                "avatar": user.display_avatar.url
-            })
-
-    print("updateando...")
-    db.update_users(updated_users)
-    db.update_instructors()
+    await update_users_db(client, GUILD_ID)
 
 # === Inicio del bot ===
 # Usa la variable de entorno que se guardó en la variable TOKEN

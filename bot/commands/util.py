@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from dotenv import load_dotenv
 import os
 
+from util.update import update_users_db
+
 load_dotenv()
 GUILD_ID = int(os.getenv("GUILD_ID"))
 INSTRUCTOR_ROLE_ID = int(os.getenv("INSTRUCTOR_ROLE_ID"))
@@ -14,7 +16,7 @@ from ..db import register_instructor, unregister_instructor
 
 
 # === Devuelvo los comandos utilitarios del bot: edit, send, clear, ping ===
-def get_util_commands(client: discord.Client):
+def get_util_commands(client: discord.Client, guild_id: int):
 
     # ============================
     # /clear
@@ -115,6 +117,13 @@ def get_util_commands(client: discord.Client):
             await interaction.followup.send(f"`✅` Instructor eliminado correctamente", ephemeral=True)
         else:
             await interaction.followup.send(f"`❌` {member.mention} no es un instructor", ephemeral=True)
-            
+
+    @app_commands.command(name="update_users", description="Actualiza los usuarios en la base de datos")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def update_users_command(interaction: discord.Interaction):
+        await interaction.response.send_message('`⌛` Actualizando usuarios, puede tomar unos segundos...', ephemeral=True)
+        await update_users_db(client, guild_id)
+        await interaction.followup.send("`✅` Usuarios actualizados exitosamente", ephemeral=True)
+
     # Devuelvo todos los comandos de este módulo
-    return [clear, ping, register, unregister]
+    return [clear, ping, register, unregister, update_users_command]
