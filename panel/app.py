@@ -40,6 +40,8 @@ def login_required_API(f):
     def decorated(*args, **kwargs):
         if not session.get("user"):
             abort(401)
+        if not session.get("kick_members") and not session.get("ban_members"):
+            abort(403)
         return f(*args, **kwargs)
     return decorated
 
