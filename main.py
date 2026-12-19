@@ -124,7 +124,7 @@ client = MyClient(intents=intents)
 async def on_ready():
     print(f"✅ Bot conectado como {client.user}")
     heartbeat_check.start()  # arrancar el loop del heartbeat
-    update_users_db.start()
+    update_users.start()
     setup_intro_event(client)
     setup_date_event(client)
     setup_close_event(client)
