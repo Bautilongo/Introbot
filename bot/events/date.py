@@ -57,7 +57,6 @@ def setup_date_event(client):
         else:
             print("No hay week")
             # range_ para saber si deberíamos estar en una semana, y de qué periodo 
-            print(week_ranges)
             range_ = next((i for i, r in enumerate(week_ranges) if date_.day in r), None)
             if range_ is None:
                 print("no deberíamos estar en una week")
