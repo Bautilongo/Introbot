@@ -132,28 +132,44 @@
                             const div = document.createElement("div");
                             div.classList.add("result-item");
 
-                            // Se asume que item.avatar puede venir en el JSON. 
-                            // Si no viene, se usa el placeholder idéntico al del resto de la página.
-                            let avatarHtml = '';
-                            if (item.avatar) {
-                                avatarHtml = `<img src="${item.avatar}" class="result-avatar" alt="Avatar">`;
+                            if (item.avatar && /^https:\/\/cdn\.discordapp\.com\//.test(item.avatar)) {
+                                const img = document.createElement("img");
+                                img.src = item.avatar;
+                                img.className = "result-avatar";
+                                img.alt = "Avatar";
+                                div.appendChild(img);
                             } else {
-                                avatarHtml = `<div class="result-avatar result-avatar--placeholder"></div>`;
+                                const ph = document.createElement("div");
+                                ph.className = "result-avatar result-avatar--placeholder";
+                                div.appendChild(ph);
                             }
 
                             const typeLabel = item.type === "instructor" ? "Instructor" : "Usuario";
                             const linkDestination = item.type === "instructor" ? `/instructor/${item.id}` : `/user/${item.id}`;
 
-                            div.innerHTML = `
-                                ${avatarHtml}
-                                <div class="result-info">
-                                    <div class="result-line-main">@${item.username}</div>
-                                    <div class="result-line-sub">
-                                        <span class="result-id">${item.id}</span>
-                                        <span class="result-badge result-badge--${item.type}">${typeLabel}</span>
-                                    </div>
-                                </div>
-                            `;
+                            const infoDiv = document.createElement("div");
+                            infoDiv.className = "result-info";
+
+                            const mainLine = document.createElement("div");
+                            mainLine.className = "result-line-main";
+                            mainLine.textContent = "@" + item.username;
+                            infoDiv.appendChild(mainLine);
+
+                            const subLine = document.createElement("div");
+                            subLine.className = "result-line-sub";
+
+                            const idSpan = document.createElement("span");
+                            idSpan.className = "result-id";
+                            idSpan.textContent = item.id;
+                            subLine.appendChild(idSpan);
+
+                            const badgeSpan = document.createElement("span");
+                            badgeSpan.className = `result-badge result-badge--${item.type}`;
+                            badgeSpan.textContent = typeLabel;
+                            subLine.appendChild(badgeSpan);
+
+                            infoDiv.appendChild(subLine);
+                            div.appendChild(infoDiv);
 
                             div.onclick = () => {
                                 window.location.href = linkDestination;

@@ -1,16 +1,18 @@
 from flask import Flask, redirect, request, abort, session, url_for, render_template, jsonify
 import requests
-import dotenv
 import os
 import sys
 from datetime import datetime, date, time, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
+from dotenv import load_dotenv
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../bot")))
 import db
 
-dotenv.load_dotenv()
+loaded = load_dotenv(override=True)
+if loaded is False:
+    sys.exit('Error: No se pudo cargar el archivo .env. Asegúrate de que exista y tenga las variables necesarias.')
 
 CLIENT_ID = os.getenv("CLIENT_ID")
 CLIENT_SECRET = os.getenv("CLIENT_SECRET")

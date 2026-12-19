@@ -186,21 +186,44 @@ async function openIntroModal(introId) {
                 row.onmouseover = () => { row.style.background = 'rgba(88,101,242,0.15)'; row.style.borderColor = 'rgba(88,101,242,0.4)'; };
                 row.onmouseout  = () => { row.style.background = 'rgba(255,255,255,0.05)'; row.style.borderColor = 'rgba(255,255,255,0.05)'; };
 
-                const avatarHtml = att.avatar
-                    ? `<img src="${att.avatar}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.1);" alt="">`
-                    : `<div style="width:32px;height:32px;border-radius:50%;background:rgba(88,101,242,0.3);display:flex;align-items:center;justify-content:center;font-size:8px;">?</div>`;
+                const leftDiv = document.createElement('div');
+                leftDiv.style.cssText = 'display:flex;align-items:center;gap:0.6rem;';
 
-                const name = att.username ? att.username : `${att.user_id}`;
-                row.innerHTML = `
-                    <div style="display:flex;align-items:center;gap:0.6rem;">
-                        ${avatarHtml}
-                        <div style="display:flex;flex-direction:column;">
-                            <span class="discord-mention" style="font-size:0.78rem;width:fit-content;">@${name}</span>
-                            <span style="font-size:0.65rem;color:var(--text-muted,#a3a6aa);margin-top:1px;">${att.user_id}</span>
-                        </div>
-                    </div>
-                    <span style="font-size:0.7rem;color:var(--text-muted,#a3a6aa);flex-shrink:0;">Ver usuario →</span>
-                `;
+                if (att.avatar) {
+                    const img = document.createElement('img');
+                    img.src = att.avatar;
+                    img.style.cssText = 'width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.1);';
+                    img.alt = '';
+                    leftDiv.appendChild(img);
+                } else {
+                    const ph = document.createElement('div');
+                    ph.style.cssText = 'width:32px;height:32px;border-radius:50%;background:rgba(88,101,242,0.3);display:flex;align-items:center;justify-content:center;font-size:8px;';
+                    ph.textContent = '?';
+                    leftDiv.appendChild(ph);
+                }
+
+                const infoDiv = document.createElement('div');
+                infoDiv.style.cssText = 'display:flex;flex-direction:column;';
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'discord-mention';
+                nameSpan.style.cssText = 'font-size:0.78rem;width:fit-content;';
+                nameSpan.textContent = '@' + (att.username ? att.username : att.user_id);
+                infoDiv.appendChild(nameSpan);
+
+                const idSpan = document.createElement('span');
+                idSpan.style.cssText = 'font-size:0.65rem;color:var(--text-muted,#a3a6aa);margin-top:1px;';
+                idSpan.textContent = att.user_id;
+                infoDiv.appendChild(idSpan);
+
+                leftDiv.appendChild(infoDiv);
+                row.appendChild(leftDiv);
+
+                const rightSpan = document.createElement('span');
+                rightSpan.style.cssText = 'font-size:0.7rem;color:var(--text-muted,#a3a6aa);flex-shrink:0;';
+                rightSpan.textContent = 'Ver usuario →';
+                row.appendChild(rightSpan);
+
                 attendeesEl.appendChild(row);
             });
         }
