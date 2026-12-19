@@ -33,7 +33,7 @@ def setup_date_event(client):
         # Si las semanas son 01-07, 12-19, 24-28 se devuelven como ["kind"] = 0, 1 o 2
         week = week_info(date_)
 
-        week_ranges = WEEK_RANGES
+        week_ranges = [range(start, end + 1) for start, end in WEEK_RANGES]
 
         # Si la semana existe:
         if week:
@@ -45,18 +45,19 @@ def setup_date_event(client):
             end_day = date_end.day
             # Variable para saber si la los días de inicio y fin están en week_ranges,
             # o sea la semana está bien creada
-            range_ = next((i for i, r in enumerate(week_ranges) if start_day and end_day in r), None)
+            range_ = next((i for i, r in enumerate(week_ranges) if start_day in r and end_day in r), None)
 
             if range_ is None:
                 channel = client.get_channel(LOGS_CHANNEL_ID)
                 if not channel:
-                    channel = client.fetch_channel(LOGS_CHANNEL_ID)
+                    channel = await client.fetch_channel(LOGS_CHANNEL_ID)
                 await channel.send("`❌` La semana actual está mal construida")
 
         # Si la semana no existe:  
         else:
             print("No hay week")
             # range_ para saber si deberíamos estar en una semana, y de qué periodo 
+            print(week_ranges)
             range_ = next((i for i, r in enumerate(week_ranges) if date_.day in r), None)
             if range_ is None:
                 print("no deberíamos estar en una week")
