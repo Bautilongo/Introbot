@@ -39,6 +39,10 @@ instance/
 
 *.db
 *.sqlite3
+*.db.*
+*.sqlite*
+*.backup
+*.bak
 
 # =========================
 # Logs
