@@ -16,7 +16,9 @@ from discord.ext import tasks
 # === cargar las variables de entorno ===
 # si alguna es falsy, se termina el script
 
-load_dotenv()
+loaded = load_dotenv(override=True)
+if loaded is False:
+    sys.exit('Error: No se pudo cargar el archivo .env. Asegúrate de que exista y tenga las variables necesarias.')
 
 TOKEN = str(os.getenv("TOKEN"))
 GUILD_ID = int(os.getenv("GUILD_ID"))
@@ -113,9 +115,6 @@ class MyClient(discord.Client):
         # Registrar items dinámicos persistentes (sobreviven reinicios)
         self.add_dynamic_items(ConfirmAssistanceButton)
 
-        # Sincronizar slash commands
-        await self.tree.sync(guild=GUILD)
-        
 # === Instancia del bot ===
 client = MyClient(intents=intents)
 
@@ -146,6 +145,12 @@ async def heartbeat_check():
     except Exception as e:
         print(f"Error en heartbeat: {e}")
 
+@client.tree.command(name="sync", description="Sync")
+@app_commands.check(lambda interaction: interaction.client.is_owner(interaction.user))
+async def sync(interaction: discord.Interaction):
+    await client.tree.sync(guild=GUILD)
+    await interaction.response.send_message("✅ Comandos sincronizados", ephemeral=True)
+    
 
 @tasks.loop(minutes=60)
 async def update_users_db():
