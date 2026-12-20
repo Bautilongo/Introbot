@@ -155,7 +155,9 @@ CREATE TABLE week_introductions (
     hour TEXT,
     message_id INTEGER, helper_id INTEGER,
     UNIQUE(week_id, date),
-    FOREIGN KEY(week_id) REFERENCES weeks(id)
+    FOREIGN KEY(week_id) REFERENCES weeks(id),
+    FOREIGN KEY (instructor_id) REFERENCES instructors(id),
+    FOREIGN KEY (helper_id) REFERENCES instructors(id)
 );
 CREATE TABLE weeks (
     id INTEGER PRIMARY KEY,

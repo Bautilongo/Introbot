@@ -5,6 +5,7 @@ from discord.ui import Button, View, Modal, TextInput
 from datetime import datetime, timedelta, time, date
 from dotenv import load_dotenv
 import os
+from typing import Literal
 
 from .. import db
 from bot.events.intro import intro_event
@@ -116,10 +117,15 @@ class IntroClaimView(discord.ui.View):
                             return
 
                     instructor_id = interaction.user.id
-                    claim_id = db.day_claim(instructor_id, time_.strftime("%H:%M"), date_value)
+                    try:
+                        claim_id = db.day_claim(instructor_id, time_.strftime("%H:%M"), date_value)
+                    except Exception as e:
+                        await modal_interaction.followup.send(str(e), ephemeral=True)
+                        return
+                    
                     if not claim_id:
                         await modal_interaction.followup.send(
-                            f"`❌` Lo siento, alguien más ya reclamó {date_value}", ephemeral=True
+                            f"`❌` Lo siento, alguien más ya reclamó {date_value.strftime("%d/%m/%Y")}", ephemeral=True
                         )
                         return
 
@@ -276,7 +282,7 @@ def setup_close_event(client):
 # Funciones auxiliares
 #
 
-def valid_time(s) -> bool|time:
+def valid_time(s) -> Literal[False]|time:
     try:
         return datetime.strptime(s.replace(".", ":"), "%H:%M").time()
     except ValueError:

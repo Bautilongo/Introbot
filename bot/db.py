@@ -304,7 +304,7 @@ def get_minimum(instructor_id) -> int:
         except Exception as e:
             raise ValueError(f"Error al obtener el mínimo del instructor {instructor_id}: {e}")
 
-def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SOLAMENTE CUANDO NO HAY WEEK EN LA DATABASE PARA NO ROMPER LOS EVENTOS
+def get_occupied_days() -> list[list] | None: # IMPORTANTE, DEBE DEVOLVER NONE SOLAMENTE CUANDO NO HAY WEEK EN LA DATABASE PARA NO ROMPER LOS EVENTOS
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT id FROM weeks WHERE date_start <= ? AND date_end >= ?", (datetime.now(argentina_tz).date(), datetime.now(argentina_tz).date()))
@@ -326,21 +326,19 @@ def get_occupied_days() -> list[str] | None: # IMPORTANTE, DEBE DEVOLVER NONE SO
 def day_claim(instructor_id, hour, day: str) -> int | None:
     with get_db() as conn:
         cursor = conn.cursor()
-
-        cursor.execute("""
-            UPDATE week_introductions
-            SET instructor_id = ?, hour = ?
-            WHERE date = ? AND instructor_id IS NULL
-        """, (instructor_id, hour, day))
-        conn.commit()
-
-        if cursor.rowcount == 0:
-            # Nadie pudo reclamar porque ya estaba ocupado
-            return None
-        else:
-            # Claim hecho exitosamente
-            cursor.execute("SELECT id FROM week_introductions WHERE date = ?", (day,))
-            return cursor.fetchone()["id"]            
+        try:
+            cursor.execute("""
+                UPDATE week_introductions
+                SET instructor_id = ?, hour = ?
+                WHERE date = ? AND instructor_id IS NULL
+                RETURNING id
+            """, (instructor_id, hour, day))
+            row = cursor.fetchone()
+            return row['id'] if row else None
+        except sqlite3.IntegrityError as e:
+            if 'FOREIGN KEY' in str(e):
+                raise Exception('`❌` No estás registrado como un instructor!')
+            else: raise
 
 def day_unclaim(instructor_id, claim_id):
     with get_db() as conn:
