@@ -439,7 +439,12 @@ a {
 
 .dropdown-item {
     display: block;
+    width: 100%;
     padding: 7px 10px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-family: inherit;
     border-radius: var(--radius-sm);
     font-size: 0.85rem;
     font-weight: 500;

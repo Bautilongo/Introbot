@@ -5,8 +5,9 @@ import sys
 from datetime import datetime, date, time, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
-from dotenv import load_dotenv
+from dotenv import load_dotenv, set_key
 import secrets
+import re
 from urllib.parse import urlencode, urlparse
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../bot")))
@@ -29,13 +30,29 @@ BAN_MEMBERS = 0x4
 argentina_tz = ZoneInfo("America/Argentina/Buenos_Aires")
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24)
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if not app.secret_key:
+    set_key(".env", "FLASK_SECRET_KEY", secrets.token_urlsafe(32))
 
 # Configuración de sesión
 from flask_session import Session
-app.config["SESSION_PERMANENT"] = False
-app.config["SESSION_TYPE"] = "filesystem"
+app.config.update(
+    SESSION_PERMANENT=False,
+    SESSION_TYPE="filesystem",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
 Session(app)
+
+@app.before_request
+def ensure_csrf_token():
+    if 'csrf_token' not in session:
+        session['csrf_token'] = secrets.token_urlsafe(32)
+    if request.method == 'POST':
+        token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
+        if not token or not secrets.compare_digest(token, session["csrf_token"]):
+            abort(403, description="CSRF token inválido")
 
 def is_safe_redirect(target: str) -> bool:
     if not target or not target.startswith("/") or target.startswith("//") or target.startswith("/\\"):
@@ -76,7 +93,7 @@ def index():
 @app.route("/login")
 def login():
     state = secrets.token_urlsafe(32)  # Generar un estado aleatorio para proteger contra CSRF
-    session['oauth_state']
+    session['oauth_state'] = state
     params = urlencode({
         "client_id": CLIENT_ID,
         "redirect_uri": REDIRECT_URI,
@@ -86,13 +103,12 @@ def login():
     })
     return redirect(f'https://discord.com/api/oauth2/authorize?{params}')
 
-
 @app.route("/callback")
 def callback():
     state = request.args.get("state")
     expected_state = session.pop("oauth_state", None)
     if not state or not expected_state or not secrets.compare_digest(state, expected_state):
-        abort(400, description="Invalid OAuth state parameter")
+        abort(400, description="Estado OAuth inválido")
 
     code = request.args.get("code")
     if not code:
@@ -100,35 +116,34 @@ def callback():
 
     try:
         r = requests.post(
-            'https://discord.com/api/oauth2/token',
-            data = {
+            "https://discord.com/api/oauth2/token",
+            data={
                 "client_id": CLIENT_ID,
                 "client_secret": CLIENT_SECRET,
                 "grant_type": "authorization_code",
                 "code": code,
                 "redirect_uri": REDIRECT_URI,
-                "scope": OAUTH_SCOPE
             },
-            headers = {"Content-Type": "application/x-www-form-urlencoded"},
-            timeout = 10,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=10,
         )
         r.raise_for_status()
-        access_token = r.json()("access_token")
+        access_token = r.json()["access_token"]
 
-    # Obtener información del usuario
-    user_req = requests.get(
-        "https://discord.com/api/users/@me",
-        headers={"Authorization": f"Bearer {access_token}"},
-        timeout=10
-    )
-    user_req.raise_for_status()
+        user_req = requests.get(
+            "https://discord.com/api/users/@me",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+        user_req.raise_for_status()
+    except requests.RequestException:
+        abort(502, description="Error al autenticar con Discord")
 
     perms = get_guild_permissions(access_token)
     session["user"] = user_req.json()
-    session["kick_members"] = has_permission(perms, KICK_MEMBERS) # cachear permisos en la session para no tener que pedirlos a cada rato
+    session["kick_members"] = has_permission(perms, KICK_MEMBERS)
     session["ban_members"] = has_permission(perms, BAN_MEMBERS)
 
-    # Redirigir a la URL que pidió originalmente
     next_url = session.pop("next", None)
     if next_url and is_safe_redirect(next_url):
         return redirect(next_url)
@@ -194,21 +209,26 @@ def dashboard():
 @app.route("/admin/intro/<int:intro_id>/edit", methods=["POST"])
 @login_required
 def edit_intro(intro_id):
-    if not session.get("kick_members") or not session.get("ban_members"):
+    if not session.get("ban_members"):
         abort(403)
-        
     instructor_id = request.form.get("instructor_id")
     helper_id = request.form.get("helper_id")
-    hour = request.form.get("hour")
-    
-    instructor_id = int(instructor_id) if instructor_id else None
-    helper_id = int(helper_id) if helper_id else None
-    
+    hour = (request.form.get("hour") or "").strip() or None
+
+    if hour and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", hour):
+        abort(400, description="Formato de hora inválido (HH:MM)")
+
+    try:
+        instructor_id = int(instructor_id) if instructor_id else None
+        helper_id = int(helper_id) if helper_id else None
+    except ValueError:
+        abort(400)
+
     with db.get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("UPDATE week_introductions SET instructor_id = ?, helper_id = ?, hour = ? WHERE id = ?", (instructor_id, helper_id, hour, intro_id))
-        conn.commit()
-        
+        conn.execute(
+            "UPDATE week_introductions SET instructor_id = ?, helper_id = ?, hour = ? WHERE id = ?",
+            (instructor_id, helper_id, hour, intro_id),
+        )
     return redirect(url_for("dashboard"))
 
 @app.route("/instructor/<int:instructor_id>", methods=["GET"])
@@ -345,9 +365,9 @@ def weeks():
             intro["date"] = date.fromisoformat(intro["date"])
     return render_template("weeks.html", user=user, admin=admin, weeks=weeks_data)
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
-    session.pop("user", None)
+    session.clear()
     return redirect(url_for("index"))
 
 @app.route("/api/intro/<int:intro_id>")

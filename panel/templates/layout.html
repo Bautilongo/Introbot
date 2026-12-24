@@ -58,7 +58,10 @@
                         alt="{{ user.username }}" class="nav-avatar" id="avatarBtn" onclick="toggleDropdown()">
                     <div class="dropdown" id="dropdown">
                         <span class="dropdown-username">{{ user.username }}</span>
-                        <a href="/logout" class="dropdown-item logout">Cerrar sesión</a>
+                        <form action="/logout" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+                            <button type="submit" class="dropdown-item logout">Cerrar sesión</button>
+                        </form>
                     </div>
                 </div>
                 {% else %}
