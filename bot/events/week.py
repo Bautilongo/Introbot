@@ -21,7 +21,7 @@ LOGS_CHANNEL_ID = int(os.getenv("LOGS_CHANNEL_ID"))
 # Función para iniciar las opos
 #
 
-async def opos(start_date: date, end_date: date, client: discord.Client, kind: int):
+async def opos(start_date: date, end_date: date, client: discord.Client):
     GUILD = client.get_guild(GUILD_ID)
 
     channel = GUILD.get_channel(INTRO_PANEL_CHANNEL_ID)
@@ -32,7 +32,7 @@ async def opos(start_date: date, end_date: date, client: discord.Client, kind: i
         embed = build_intros_embed(start_date, end_date)
         try:
             msg = await channel.send(embed=embed)
-            db.create_new_week(start_date, end_date, msg.id, kind)
+            db.create_new_week(start_date, end_date, msg.id)
             view = IntroClaimView(start_date, end_date, client)
             await msg.edit(view=view)
             return

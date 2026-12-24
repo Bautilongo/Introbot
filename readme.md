@@ -164,7 +164,6 @@ CREATE TABLE weeks (
     date_start TEXT NOT NULL,
     date_end TEXT NOT NULL,
     message_id INTEGER,
-    kind INTEGER NOT NULL,
     ended INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE blacklist (

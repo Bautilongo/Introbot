@@ -30,7 +30,6 @@ def setup_date_event(client):
         date_ = datetime.now(argentina_tz).date()
 
         # Comprobar si se está en una semana y qué semana es
-        # Si las semanas son 01-07, 12-19, 24-28 se devuelven como ["kind"] = 0, 1 o 2
         week = week_info(date_)
 
         week_ranges = [range(start, end + 1) for start, end in WEEK_RANGES]
@@ -65,6 +64,7 @@ def setup_date_event(client):
             print("deberíamos tener una week, construyendo...")
             # Rangos de días de cada semana del periodo actual
             week_durations = [[min(r), max(r)] for r in week_ranges]
+            print("week_durations:", week_durations)
 
             # Construir fechas de inicio y fin usando el mes y año actuales
             year, month = date_.year, date_.month
@@ -74,7 +74,7 @@ def setup_date_event(client):
             end_date = date(year, month, end_day)
 
             print("llamando a opos...")
-            await opos(start_date, end_date, client, range_)
+            await opos(start_date, end_date, client)
             
 
     # Esperar que el bot se inicie antes de que se ejecute todo
@@ -100,7 +100,6 @@ def week_info(date_: date):
         SELECT 
             date_start,
             date_end,
-            kind,
             id,
             CASE WHEN ? = date_start THEN 1 ELSE 0 END AS is_first_day,
             CASE WHEN ? = date_end   THEN 1 ELSE 0 END AS is_last_day

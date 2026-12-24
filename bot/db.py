@@ -147,7 +147,6 @@ def get_week_by_date(date_: date):
         SELECT 
             date_start,
             date_end,
-            kind,
             id,
             CASE WHEN ? = date_start THEN 1 ELSE 0 END AS is_first_day,
             CASE WHEN ? = date_end   THEN 1 ELSE 0 END AS is_last_day
@@ -172,7 +171,6 @@ def get_last_week():
         SELECT 
             date_start,
             date_end,
-            kind,
             id,
             CASE WHEN ? = date_start THEN 1 ELSE 0 END AS is_first_day,
             CASE WHEN ? = date_end   THEN 1 ELSE 0 END AS is_last_day
@@ -213,7 +211,7 @@ def add_oral(instructor_id: int, date_: date):
     current_count = get_daily_count(instructor_id, date_)
     set_daily_count(instructor_id, current_count + 1, date_)
 
-def create_new_week(start_date: date, end_date: date, message_id: int, kind: int):
+def create_new_week(start_date: date, end_date: date, message_id: int):
     """
     Setea una nueva semana en la tabla weeks.
     start, end: strings en formato 'YYYY-MM-DD'
@@ -230,8 +228,8 @@ def create_new_week(start_date: date, end_date: date, message_id: int, kind: int
 
         # Insertar la nueva semana
         cursor.execute(
-            "INSERT INTO weeks (date_start, date_end, kind, message_id) VALUES (?, ?, ?, ?)",
-            (start_date.isoformat(), end_date.isoformat(), kind, message_id) # .isoformat() devuelve lo mismo que str() pero de manera más clara
+            "INSERT INTO weeks (date_start, date_end, message_id) VALUES (?, ?, ?)",
+            (start_date.isoformat(), end_date.isoformat(), message_id)
         )
 
         week_id = cursor.lastrowid
@@ -606,7 +604,7 @@ def get_all_weeks_summary():
     """Devuelve todas las semanas con totales por instructor e intros."""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, date_start, date_end, kind, ended FROM weeks ORDER BY date_start DESC")
+        cursor.execute("SELECT id, date_start, date_end, ended FROM weeks ORDER BY date_start DESC")
         weeks = [dict(row) for row in cursor.fetchall()]
 
         for week in weeks:

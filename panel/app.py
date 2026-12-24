@@ -6,6 +6,8 @@ from datetime import datetime, date, time, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
 from dotenv import load_dotenv
+import secrets
+from urllib.parse import urlencode, urlparse
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../bot")))
 import db
@@ -17,7 +19,7 @@ if loaded is False:
 CLIENT_ID = os.getenv("CLIENT_ID")
 CLIENT_SECRET = os.getenv("CLIENT_SECRET")
 REDIRECT_URI = os.getenv("REDIRECT_URI")
-OAUTH_SCOPE = "email identify guilds"
+OAUTH_SCOPE = "identify guilds"
 DISCORD_BOT_TOKEN=os.getenv("TOKEN")
 GUILD_ID=os.getenv("GUILD_ID")
 
@@ -34,6 +36,12 @@ from flask_session import Session
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_TYPE"] = "filesystem"
 Session(app)
+
+def is_safe_redirect(target: str) -> bool:
+    if not target or not target.startswith("/") or target.startswith("//") or target.startswith("/\\"):
+        return False
+    parsed = urlparse(target)
+    return not parsed.netloc and not parsed.scheme
 
 def login_required_API(f):
     @wraps(f)
@@ -67,52 +75,62 @@ def index():
 
 @app.route("/login")
 def login():
-    discord_oauth_url = (
-        f"https://discord.com/api/oauth2/authorize?client_id={CLIENT_ID}"
-        f"&redirect_uri={REDIRECT_URI}&response_type=code&scope={OAUTH_SCOPE}"
-    )
-    return redirect(discord_oauth_url)
+    state = secrets.token_urlsafe(32)  # Generar un estado aleatorio para proteger contra CSRF
+    session['oauth_state']
+    params = urlencode({
+        "client_id": CLIENT_ID,
+        "redirect_uri": REDIRECT_URI,
+        "response_type": "code",
+        "scope": OAUTH_SCOPE,
+        "state": state,
+    })
+    return redirect(f'https://discord.com/api/oauth2/authorize?{params}')
 
 
 @app.route("/callback")
 def callback():
+    state = request.args.get("state")
+    expected_state = session.pop("oauth_state", None)
+    if not state or not expected_state or not secrets.compare_digest(state, expected_state):
+        abort(400, description="Invalid OAuth state parameter")
+
     code = request.args.get("code")
     if not code:
-        return "No se recibió el código", 400
+        abort(400, description="No se recibió el código")
 
-    # Intercambiar código por token
-    data = {
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
-        "grant_type": "authorization_code",
-        "code": code,
-        "redirect_uri": REDIRECT_URI,
-        "scope": OAUTH_SCOPE
-    }
-
-    headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    r = requests.post("https://discord.com/api/oauth2/token", data=data, headers=headers)
-    r.raise_for_status()
-    token_json = r.json()
-    access_token = token_json["access_token"]
+    try:
+        r = requests.post(
+            'https://discord.com/api/oauth2/token',
+            data = {
+                "client_id": CLIENT_ID,
+                "client_secret": CLIENT_SECRET,
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": REDIRECT_URI,
+                "scope": OAUTH_SCOPE
+            },
+            headers = {"Content-Type": "application/x-www-form-urlencoded"},
+            timeout = 10,
+        )
+        r.raise_for_status()
+        access_token = r.json()("access_token")
 
     # Obtener información del usuario
     user_req = requests.get(
         "https://discord.com/api/users/@me",
-        headers={"Authorization": f"Bearer {access_token}"}
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=10
     )
     user_req.raise_for_status()
-    session["user"] = user_req.json()
-    session["access_token"] = access_token
 
     perms = get_guild_permissions(access_token)
-
+    session["user"] = user_req.json()
     session["kick_members"] = has_permission(perms, KICK_MEMBERS) # cachear permisos en la session para no tener que pedirlos a cada rato
     session["ban_members"] = has_permission(perms, BAN_MEMBERS)
 
     # Redirigir a la URL que pidió originalmente
-    next_url = session.pop("next", None)  # pop borra la clave de la sesión
-    if next_url:
+    next_url = session.pop("next", None)
+    if next_url and is_safe_redirect(next_url):
         return redirect(next_url)
     return redirect(url_for("dashboard"))
 
@@ -281,7 +299,7 @@ def user_view(target_id):
         today = True
         date_tomorrow = None
 
-    rows = get_usersubmissions(target_id, date)
+    rows = get_usersubmissions(target_id)
     intros = db.get_user_intros(int(target_id))
     # Convertir fechas a date y IDs a str para el template
     for intro in intros:
@@ -396,14 +414,23 @@ def dashboard_data():
     print(results)
     return jsonify(results)
 
-def get_guild_permissions(access_token):
-    url = "https://discord.com/api/users/@me/guilds"
-    headers = {"Authorization": f"Bearer {access_token}"}
-    r = requests.get(url, headers=headers)
-    guilds = r.json()
+def get_guild_permissions(access_token: str) -> int:
+    try:
+        r = requests.get(
+            'https://discord.com/api/users/@me/guilds',
+            headers = {"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+        r.raise_for_status()
+        guilds = r.json()
+    except requests.RequestException as e:
+        return 0
+    if not isinstance(guilds, list):
+        return 0
     for guild in guilds:
-        if guild["id"] == GUILD_ID:
-            return int(guild["permissions"])
+        if str(guild.get("id")) == str(GUILD_ID):
+            return int(guild.get("permissions", 0))
+    return 0
 
 def has_permission(perms, permission_flag):
     return (perms & permission_flag) == permission_flag
@@ -509,14 +536,8 @@ def get_userinfo(user_id):
         print(user)
         return user
     
-def get_usersubmissions(user_id, date: date):
-    with db.get_db() as conn:
-        strf = None
-        if date == datetime.now(argentina_tz).date():
-            strf = "%H:%M"
-        else:
-            strf = "%d/%m/%Y"
-            
+def get_usersubmissions(user_id):
+    with db.get_db() as conn:            
         cursor = conn.cursor()
         
         cursor.execute(
@@ -541,10 +562,8 @@ def get_usersubmissions(user_id, date: date):
         LEFT JOIN users u
             ON i.id = u.id
         WHERE s.user_id = ?
-        AND s.datetime >= ?
-        AND s.datetime < ?
         ORDER BY s.datetime DESC;
-        """, (user_id, date.isoformat(), (date + timedelta(days=1)).isoformat())
+        """, (user_id,)
         )
         submissions = cursor.fetchall()
         submissions = [dict(row) for row in submissions]
@@ -557,7 +576,6 @@ def get_usersubmissions(user_id, date: date):
     
 def get_dashboardsubmissons(date: date):
     with db.get_db() as conn:
-        strf = None
         if date == datetime.now(argentina_tz).date(): # Quiero que si se está consultando sobre hoy, se devuelva solo la hora
             strf = "%H:%M"
         else:
